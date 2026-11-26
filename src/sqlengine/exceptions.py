@@ -18,3 +18,7 @@ class NestedTransactionError(TransactionError):
 class TableDeclarationError(SqlEngineError):
     """ Errors of table declaration """
     pass
+
+class SqlEngineWarning(UserWarning):
+    """ Warnings linked to sqlengine module """
+    pass

@@ -11,7 +11,7 @@ class SqlTableMeta(type):
         if not bases or bases == (object,):
             return
 
-        annotations = namespace.get('__annotations__', {})
+        annotations = cls.__annotations__
 
         tablename = cls.__tablename__ if \
             hasattr(cls, "__tablename__") and cls.__tablename__ is not None\

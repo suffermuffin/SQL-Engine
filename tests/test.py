@@ -477,7 +477,7 @@ class TestSqlTable(unittest.TestCase):
         table.delete.where.eq("ID", 0).then.execute()
         length_after = len(table)
         self.assertEqual(lenght_init - 1, length_after)
-        
+
         with self.assertRaises(exceptions.TableIndexError):
             table[0]
 
@@ -696,11 +696,9 @@ class TestSqlTable(unittest.TestCase):
                 
                 self.assertEqual(len(table), 1)
 
-                dt_row = table.select("time_at").fetchone()
+                dt = table.select("time_at").scalar()
 
-                assert isinstance(dt_row, tuple)
-                
-                self.assertIsInstance(dt_row[0], DateTime)
+                self.assertIsInstance(dt, DateTime)
     
 
     def test_kwargs_insert(self):
@@ -959,33 +957,18 @@ class TestSqlTable(unittest.TestCase):
         table = self.empl_table
         table.insert_many(EMPLOYEES_DATA)
 
-        # COUNT
-        count = table.select.aggregate("COUNT").fetchone()
-        assert isinstance (count, tuple)
-        self.assertEqual(count[0], len(EMPLOYEES_DATA))
-
-        # SUM
-        total_salary = table.select("salary").aggregate("SUM").fetchone()
-        assert isinstance (total_salary, tuple)
         expected_sum = sum(row[3] for row in EMPLOYEES_DATA)
 
-        assert isinstance(total_salary[0], float)
+        count = table.select.aggregate("COUNT").scalar()
+        total = table.select("salary").aggregate("SUM").scalar()
+        avg   = table.select("salary").aggregate("AVG").scalar()
+        min_  = table.select("salary").aggregate("MIN").scalar()
+        max_  = table.select("salary").aggregate("MAX").scalar()
 
-        self.assertAlmostEqual(total_salary[0], expected_sum)
-
-        # AVG, MIN, MAX
-        avg = table.select("salary").aggregate("AVG").fetchone()
-        assert isinstance(avg, tuple)
-        avg=avg[0]
-        min_ = table.select("salary").aggregate("MIN").fetchone()
-        assert isinstance(min_, tuple)
-        min_=min_[0]
-        max_ = table.select("salary").aggregate("MAX").fetchone()
-        assert isinstance(max_, tuple)
-        max_=max_[0]
-        
+        self.assertEqual(count, len(EMPLOYEES_DATA))
+        assert isinstance(total, float)
+        self.assertAlmostEqual(total, expected_sum)
         assert isinstance(avg, float)
-
         self.assertAlmostEqual(avg, expected_sum / len(EMPLOYEES_DATA))
         self.assertEqual(min_, 100.0)
         self.assertEqual(max_, 144.4)
@@ -994,7 +977,88 @@ class TestSqlTable(unittest.TestCase):
         with self.assertRaises(exceptions.SqlEngineError):
             table.select.aggregate("COUNT").aggregate("SUM")
 
-    
+
+    def test_select_first(self):
+        table = self.coord_table
+
+        # no rows
+        with self.assertRaises(exceptions.TableIndexError):
+            table.select.first()
+
+        table.insert_many(COORDS_DATA)
+
+        # exactly one match
+        row = table.select("ID", "name").where.eq("ID", 3).then.first()
+        self.assertEqual(row, (3, "loc3"))
+
+        # several matches: returns the first one in query order
+        row = table.select("ID").where.eq("name", "loc0").then.order_by("ID", ascending=False).first()
+        self.assertEqual(row, (2,))
+
+        # no match
+        with self.assertRaises(exceptions.TableIndexError):
+            table.select.where.eq("ID", 999).then.first()
+
+
+    def test_select_one(self):
+        table = self.coord_table
+
+        # no rows
+        with self.assertRaises(exceptions.TableIndexError):
+            table.select.one()
+
+        table.insert_many(COORDS_DATA)
+
+        # exactly one match
+        row = table.select("ID", "name").where.eq("ID", 3).then.one()
+        self.assertEqual(row, (3, "loc3"))
+
+        # several matches ("loc0" is used by IDs 0 and 2)
+        with self.assertRaises(exceptions.TableIndexError):
+            table.select.where.eq("name", "loc0").then.one()
+
+        # no match
+        with self.assertRaises(exceptions.TableIndexError):
+            table.select.where.eq("ID", 999).then.one()
+
+        # inside a transaction
+        with table.transaction():
+            row = table.select("ID").where.eq("ID", 5).then.one()
+            self.assertEqual(row, (5,))
+
+            with self.assertRaises(exceptions.TableIndexError):
+                table.select.where.eq("name", "loc0").then.one()
+
+
+    def test_select_scalar(self):
+        table = self.coord_table
+
+        # no rows
+        self.assertIsNone(table.select("temp").scalar())
+        self.assertEqual(table.select("temp").scalar(default=-1.0), -1.0)
+        self.assertEqual(table.select("temp").scalar(-1.0), -1.0)
+
+        # aggregates on an empty table
+        self.assertEqual(table.select.aggregate("COUNT").scalar(), 0)
+        self.assertIsNone(table.select("temp").aggregate("MAX").scalar())
+        self.assertEqual(table.select("temp").aggregate("MAX").scalar(default=0.0), 0.0)
+        self.assertEqual(len(table), 0)
+
+        table.insert_many(COORDS_DATA)
+        table.insert(11, None, Point(11, 11), 11.11)
+
+        # first column of the first row
+        self.assertEqual(table.select("name", "temp").where.eq("ID", 3).then.scalar(), "loc3")
+        self.assertEqual(table.select("temp").order_by("temp", ascending=False).scalar(), 11.11)
+
+        # NULL value is replaced by default, same as a missing row
+        self.assertIsNone(table.select("name").where.eq("ID", 11).then.scalar())
+        self.assertEqual(table.select("name").where.eq("ID", 11).then.scalar(default="n/a"), "n/a")
+
+        # falsy values are kept as is (ID 0 has temp 0.0)
+        self.assertEqual(table.select("temp").where.eq("ID", 0).then.scalar(default=-1.0), 0.0)
+
+
     def test_select_fetchmany_and_iterator(self):
         table = self.coord_table
         table.insert_many(COORDS_DATA)
@@ -1040,8 +1104,8 @@ class TestSqlTable(unittest.TestCase):
         table.insert_many(COORDS_DATA)
 
         table.update.set("temp", 99.9).where.eq("ID", 2).then.execute()
-        row = table.select("temp").where.eq("ID", 2).then.fetchone()
-        self.assertEqual(row, (99.9,))
+        temp = table.select("temp").where.eq("ID", 2).then.scalar()
+        self.assertEqual(temp, 99.9)
 
         table.update.set("name", "updated").where.in_("ID", [0, 3, 5]).then.execute()
         rows = table.select("name").where.in_("ID", [0,3,5]).then.fetchall()

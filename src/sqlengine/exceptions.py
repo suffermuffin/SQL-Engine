@@ -21,7 +21,9 @@ class TableDeclarationError(SqlEngineError):
 
 class TableIndexError(SqlEngineError, KeyError):
     """ Errors of table index """
-    pass
+
+    def __str__(self) -> str:
+        return str(self.args[0])
 
 class SqlEngineWarning(UserWarning):
     """ Warnings linked to sqlengine module """

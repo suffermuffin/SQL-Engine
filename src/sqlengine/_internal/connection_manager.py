@@ -2,12 +2,17 @@ import sqlite3
 import logging
 import os
 
-from typing import overload, Literal, Sequence
+from typing import overload, Literal, Sequence, Any
 from contextlib import contextmanager
 from pathlib import Path
 
 from .types import SqlValue, SqlRow, FetchRow
-from ..exceptions import TransactionError, NestedTransactionError, OutsideTransactionError
+from ..exceptions import (
+    TransactionError, 
+    NestedTransactionError, 
+    OutsideTransactionError,
+    TableIndexError
+)
 
 
 logger = logging.getLogger("sqlengine")
@@ -171,7 +176,75 @@ class ConnectionManager:
         """
         return self._fetch(query, args, method="fetchall")
 
-    
+
+    def first(self, query : str, *args : SqlValue) -> FetchRow:
+        """ 
+        Same as `fetchone` but if query returns `None` - will raise `TableIndexError` 
+        
+        Args:
+            query (str): SQL query
+            *args (tuple[SqlValue, ...]): Arguments to the execution
+
+        Returns:
+            row (FetchRow): Single row
+        """
+        if out := self.fetchone(query, *args):
+            return out
+
+        raise TableIndexError("No rows exist for the provided query")
+
+
+    def one(self, query : str, *args : SqlValue) -> FetchRow:
+        """
+        Fetch exactly one row if only one row for this query exists.
+        Otherwise, raise `TableIndexError`
+        
+        Args:
+            query (str): SQL query
+            *args (tuple[SqlValue, ...]): Arguments to the execution
+
+        Returns:
+            row (FetchRow): Single row
+        """
+
+        out = self.fetchmany(query, *args, size=2)
+
+        if len(out) != 1:
+            raise TableIndexError(
+                "Expected exactly one row to be fetched, "
+                f"but got {'0' if len(out) < 1 else 'more than 1'}"
+            )
+
+        return out[0]
+
+
+    @overload
+    def scalar(self, query : str, *args : SqlValue) -> Any | None: ...
+    @overload
+    def scalar[T](self, query : str, *args : SqlValue, default : T) -> Any | T: ...
+
+    def scalar[T](self, query : str, *args : SqlValue, default : T | None = None) -> Any | T | None:
+        """
+        Value of the first column of the first row, or `default`.
+
+        `default` replaces `None` in both cases where it can occur: when the
+        query matches no rows, and when the fetched value itself is `NULL`.
+        Other falsy values (`0`, `""`, `False`) are returned as is.
+
+        Args:
+            query (str): SQL query
+            *args (tuple[SqlValue, ...]): Arguments to the execution
+            default (T): Keyword-only. Value returned instead of `None`. Defaults to `None`
+
+        Returns:
+            scalar (Any | T): First column of the first row, or `default`
+        """
+        out = self.fetchone(query, *args)
+        value = out[0] if out is not None else None
+
+        return default if value is None else value
+
+
     def in_transaction(self) -> bool:
         """ Returns True if instance is in transaction """
         return hasattr(self, "_trans") and hasattr(self, "_trans_cursor")

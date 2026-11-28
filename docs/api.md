@@ -305,7 +305,7 @@ SELECT statement builder and fetcher
 
   
 ```python
-table.select("Email").where.eq("SupportRepId", 3).then.aggregate("COUNT").fetchone()
+table.select("Email").where.eq("SupportRepId", 3).then.aggregate("COUNT").scalar()
 ```
 
 <a id="sqlengine.sqltable.SqlTableMixin.columns"></a>
@@ -940,6 +940,62 @@ def fetchall() -> list[FetchRow]
 
 Fetch all rows
 
+<a id="sqlengine._internal.statements.Select.first"></a>
+
+#### first
+
+```python
+def first() -> FetchRow
+```
+
+Same as `fetchone` but if query returns `None` - will raise `TableIndexError`
+
+<a id="sqlengine._internal.statements.Select.one"></a>
+
+#### one
+
+```python
+def one() -> FetchRow
+```
+
+Fetch exactly one row if only one row for this query exists.
+Otherwise, raise `TableIndexError`
+
+<a id="sqlengine._internal.statements.Select.scalar"></a>
+
+#### scalar
+
+```python
+def scalar(default: T | None = None) -> Any | T | None
+```
+
+Value of the first column of the first row, or `default`.
+
+`default` replaces `None` in both cases where it can occur: when the
+query matches no rows, and when the fetched value itself is `NULL`.
+Other falsy values (`0`, `""`, `False`) are returned as is.
+
+**Arguments**:
+
+- `default` _T_ - Value returned instead of `None`. Defaults to `None`
+  
+
+**Returns**:
+
+- `scalar` _Any | T_ - First column of the first row, or `default`
+  
+
+**Example**:
+
+  
+```python
+# Any | None
+n_rows = table.select.aggregate("COUNT").scalar()
+
+# Any | float
+top = table.select("Salary").aggregate("MAX").scalar(default=0.0) 
+```
+
 <a id="sqlengine._internal.statements.Select.fetchmany_iterator"></a>
 
 #### fetchmany\_iterator
@@ -1124,6 +1180,74 @@ Fetch all rows based on `query`
 **Returns**:
 
 - `rows` _list[FetchRow]_ - list of rows
+
+<a id="sqlengine._internal.connection_manager.ConnectionManager.first"></a>
+
+#### first
+
+```python
+def first(query: str, *args: SqlValue) -> FetchRow
+```
+
+Same as `fetchone` but if query returns `None` - will raise `TableIndexError`
+
+**Arguments**:
+
+- `query` _str_ - SQL query
+- `*args` _tuple[SqlValue, ...]_ - Arguments to the execution
+  
+
+**Returns**:
+
+- `row` _FetchRow_ - Single row
+
+<a id="sqlengine._internal.connection_manager.ConnectionManager.one"></a>
+
+#### one
+
+```python
+def one(query: str, *args: SqlValue) -> FetchRow
+```
+
+Fetch exactly one row if only one row for this query exists.
+Otherwise, raise `TableIndexError`
+
+**Arguments**:
+
+- `query` _str_ - SQL query
+- `*args` _tuple[SqlValue, ...]_ - Arguments to the execution
+  
+
+**Returns**:
+
+- `row` _FetchRow_ - Single row
+
+<a id="sqlengine._internal.connection_manager.ConnectionManager.scalar"></a>
+
+#### scalar
+
+```python
+def scalar(query: str,
+           *args: SqlValue,
+           default: T | None = None) -> Any | T | None
+```
+
+Value of the first column of the first row, or `default`.
+
+`default` replaces `None` in both cases where it can occur: when the
+query matches no rows, and when the fetched value itself is `NULL`.
+Other falsy values (`0`, `""`, `False`) are returned as is.
+
+**Arguments**:
+
+- `query` _str_ - SQL query
+- `*args` _tuple[SqlValue, ...]_ - Arguments to the execution
+- `default` _T_ - Keyword-only. Value returned instead of `None`. Defaults to `None`
+  
+
+**Returns**:
+
+- `scalar` _Any | T_ - First column of the first row, or `default`
 
 <a id="sqlengine._internal.connection_manager.ConnectionManager.in_transaction"></a>
 

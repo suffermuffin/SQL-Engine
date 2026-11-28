@@ -251,13 +251,7 @@ class SqlTableMixin(metaclass=SqlTableMeta):
     
 
     def __len__(self) -> int:
-        
-        length = self.select.aggregate("COUNT").fetchone()
-        
-        if not isinstance(length, tuple) or not isinstance(length[0], int):
-            raise ValueError("Unreachable")
-        
-        return length[0]
+        return self.select.aggregate("COUNT").scalar(default=0)
 
     
     @overload
@@ -279,28 +273,18 @@ class SqlTableMixin(metaclass=SqlTableMeta):
         select = self.select
 
         
-        def resolve_slice(key : slice) -> tuple[int, int, int] | None:
+        def resolve_slice(key : slice) -> tuple[int, int, int]:
             
             primary = self.primary[0]
 
             if key.start is None:
-                start_tup = select(primary).aggregate('MIN').fetchone()
-                
-                if start_tup is None:
-                    return None
-                
-                start = start_tup[0] or 0
+                start = select(primary).aggregate('MIN').scalar(default=0)
                 select.reset()
             else:
                 start = key.start
 
             if key.stop is None:
-                stop_tup = select(primary).aggregate('MAX').fetchone()
-
-                if stop_tup is None:
-                    return None
-
-                stop = stop_tup[0] or 0
+                stop = select(primary).aggregate('MAX').scalar(default=0)
                 select.reset()
             else:
                 stop = key.stop
@@ -322,12 +306,7 @@ class SqlTableMixin(metaclass=SqlTableMeta):
         if isinstance(key, slice):
             
             primary = self.primary[0]
-            resolved_slice = resolve_slice(key)
-
-            if resolved_slice is None:
-                return []
-
-            start, stop, step = resolved_slice
+            start, stop, step = resolve_slice(key)
 
             if abs(step) == 1:
                 _start = min(start, stop)
@@ -400,7 +379,7 @@ class SqlTableMixin(metaclass=SqlTableMeta):
         Example:
         
         ```python
-        table.select("Email").where.eq("SupportRepId", 3).then.aggregate("COUNT").fetchone()
+        table.select("Email").where.eq("SupportRepId", 3).then.aggregate("COUNT").scalar()
         ```
         """
         return Select(self.conn, self.schema)

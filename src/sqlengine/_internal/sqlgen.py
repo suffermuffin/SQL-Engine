@@ -1,4 +1,37 @@
-from typing import Sequence
+from typing import Sequence, Iterable
+
+from ..exceptions import SqlEngineError
+
+
+def quote(name : str) -> str:
+    """ Quotes SQL identifier (table or column name), doubling inner double quotes """
+    return '"' + name.replace('"', '""') + '"'
+
+
+def resolve_columns(names : Iterable[str], known : Sequence[str]) -> list[str]:
+    """
+    Checks that every name in `names` is a column from `known` and returns them
+    spelled as declared. Matching is case-insensitive, same as in SQLite.
+
+    This check is required for quoted names: SQLite treats a double-quoted name
+    that matches no column as a string literal, so a typo would silently become
+    an always-true or always-false condition instead of an error.
+    """
+    canonical = {col.lower() : col for col in known}
+    resolved  : list[str] = []
+    unknown   : list[str] = []
+
+    for name in names:
+        col = canonical.get(name.lower())
+        if col is None:
+            unknown.append(name)
+        else:
+            resolved.append(col)
+
+    if unknown:
+        raise SqlEngineError(f"Unknown column(s) {unknown}. Available columns: {list(known)}")
+
+    return resolved
 
 
 def format_list(items : Sequence | set, brackets : bool = True) -> str:

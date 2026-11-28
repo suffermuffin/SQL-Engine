@@ -1,21 +1,26 @@
 import sqlite3
+import warnings
 from typing import Protocol, Self, TypeGuard, TypedDict, Any
 from types import UnionType
+
+from .adapters import BOOL_SQL, REGISTRY_MAP
+from ..exceptions import SqlEngineWarning
 
 class CustomType(Protocol):
     @classmethod
     def from_sql(cls, sql : bytes) -> Self: 
         """ Method that accepts bytes and returns object instance """
         ...
-    def to_sql(self) -> str | int | float | str | bytes | None: 
+    def to_sql(self) -> int | float | str | bytes | None: 
         """ Method that converts object instance to native sqlite3 value """
         ...
 
 
 type SqlValue   = str | int | float | bytes | None | CustomType
 type SqlRow     = tuple[SqlValue, ...]
-type SqlType    = type[str | int | float | bytes | CustomType]
+type SqlType    = type[str | int | float | bytes | bool | CustomType]
 type ColumnType = SqlType | str | UnionType
+type FetchRow   = tuple[Any, ...]
 
 
 class Schema(TypedDict):
@@ -41,10 +46,16 @@ _TYPES_MAP : dict[type | UnionType, str] = {
     None | bytes : "BLOB",
 }
 
+# Common types that would otherwise need CustomType implementation
+_ADAPTERS_MAP : dict[type | UnionType, str] = {
+    bool : BOOL_SQL + " NOT NULL",
+    None | bool : BOOL_SQL
+}
+
 
 def is_custom_type(type_: SqlType | UnionType) -> TypeGuard[type[CustomType]]:
     return (
-        type_ not in (str, int, float, bytes)
+        type_ not in (str, int, float, bytes, bool)
         and isinstance(type_, type)
         and hasattr(type_, "from_sql")
         and hasattr(type_, "to_sql")
@@ -68,10 +79,14 @@ def register_type(cls : type[CustomType], type_name : str | None = None) -> None
 
 def pytype_to_sqltype(type_ : type | UnionType) -> str:
     """ Converts python type to sql type """
-    if type_ not in _TYPES_MAP:
-        raise TypeError(f"{type_} is not natively supported by sqlite3")
+    if type_ in _TYPES_MAP:
+        return _TYPES_MAP[type_]
+
+    if type_ in _ADAPTERS_MAP:
+        return _ADAPTERS_MAP[type_]
+
+    raise TypeError(f"{type_} is not natively supported by sqlite3, use CustomType protocol")
     
-    return _TYPES_MAP[type_]
 
 
 def register_resolve_types(types : list[ColumnType], **connection_params) -> tuple[list[str], dict[str, Any]]:
@@ -79,6 +94,7 @@ def register_resolve_types(types : list[ColumnType], **connection_params) -> tup
 
     resolved : list[str] = []
     assert_register_types = False
+    params = connection_params.copy()
 
     for type_ in types:
         
@@ -91,15 +107,27 @@ def register_resolve_types(types : list[ColumnType], **connection_params) -> tup
             
             register_type(type_, ctname)
             resolved.append(ctname)
-            
-            if not assert_register_types:
-                assert_register_types = True
-            continue 
-        
+            assert_register_types = True
+            continue
+
+        if type_ in REGISTRY_MAP:
+            REGISTRY_MAP[type_]()
+            assert_register_types = True
+
         sql_type = pytype_to_sqltype(type_)
         resolved.append(sql_type)
     
-    if assert_register_types and ("detect_types" not in connection_params):
-        connection_params.update(dict(detect_types=sqlite3.PARSE_DECLTYPES))
+    if assert_register_types:
+        if "detect_types" not in params:
+            params["detect_types"] = sqlite3.PARSE_DECLTYPES
 
-    return resolved, connection_params
+        elif not params["detect_types"] & sqlite3.PARSE_DECLTYPES:
+            warnings.warn(
+                "Table declares types that need converters, but the provided `detect_types` "
+                "lacks `sqlite3.PARSE_DECLTYPES`: those columns will be returned unconverted. "
+                "Add `sqlite3.PARSE_DECLTYPES` to `detect_types` or filter `SqlEngineWarning`.",
+                SqlEngineWarning,
+                stacklevel=3,
+            )
+
+    return resolved, params

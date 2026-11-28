@@ -18,3 +18,13 @@ class NestedTransactionError(TransactionError):
 class TableDeclarationError(SqlEngineError):
     """ Errors of table declaration """
     pass
+
+class TableIndexError(SqlEngineError, KeyError):
+    """ Errors of table index """
+
+    def __str__(self) -> str:
+        return str(self.args[0])
+
+class SqlEngineWarning(UserWarning):
+    """ Warnings linked to sqlengine module """
+    pass

@@ -1,10 +1,10 @@
-from typing import Sequence, Literal, Generator, Self
+from typing import Sequence, Literal, Generator, Self, Any, overload
 from abc    import ABC, abstractmethod
 
 from . import sqlgen as sql
 from .connection_manager import ConnectionManager
 
-from .types import SqlValue, SqlRow, Schema
+from .types import SqlValue, Schema, FetchRow
 from .repr  import to_html
 from ..exceptions import SqlEngineError, OutsideTransactionError
 
@@ -273,25 +273,73 @@ class Select(Statement):
         return self
     
 
-    def fetchone(self) -> SqlRow:
+    def fetchone(self) -> FetchRow | None:
         """ Fetch first row """
         query, args = self.build()
         return self._connection.fetchone(query, *args)
         
 
-    def fetchmany(self, size : int = 1) -> list[SqlRow]:
+    def fetchmany(self, size : int = 1) -> list[FetchRow]:
         """ Fetch first `size` rows """
         query, args = self.build()
         return self._connection.fetchmany(query, *args, size=size)
 
     
-    def fetchall(self) -> list[SqlRow]:
+    def fetchall(self) -> list[FetchRow]:
         """ Fetch all rows """
         query, args = self.build()
         return self._connection.fetchall(query, *args)
+
+
+    def first(self) -> FetchRow:
+        """ Same as `fetchone` but if query returns `None` - will raise `TableIndexError` """
+        query, args = self.build()
+        return self._connection.first(query, *args)
+
+
+    def one(self) -> FetchRow:
+        """
+        Fetch exactly one row if only one row for this query exists.
+        Otherwise, raise `TableIndexError`
+        """
+        query, args = self.build()
+        return self._connection.one(query, *args)
+
+
+    @overload
+    def scalar(self) -> Any | None: ...
+    @overload
+    def scalar[T](self, default : T) -> Any | T: ...
+
+    def scalar[T](self, default : T | None = None) -> Any | T | None:
+        """
+        Value of the first column of the first row, or `default`.
+
+        `default` replaces `None` in both cases where it can occur: when the
+        query matches no rows, and when the fetched value itself is `NULL`.
+        Other falsy values (`0`, `""`, `False`) are returned as is.
+
+        Args:
+            default (T): Value returned instead of `None`. Defaults to `None`
+
+        Returns:
+            scalar (Any | T): First column of the first row, or `default`
+
+        Example:
+
+        ```python
+        # Any | None
+        n_rows = table.select.aggregate("COUNT").scalar()
+        
+        # Any | float
+        top = table.select("Salary").aggregate("MAX").scalar(default=0.0) 
+        ```
+        """
+        query, args = self.build()
+        return self._connection.scalar(query, *args, default=default)
     
 
-    def fetchmany_iterator(self, batch_size: int) -> Generator[list[SqlRow], None, None]:
+    def fetchmany_iterator(self, batch_size: int) -> Generator[list[FetchRow], None, None]:
         """
         Yields all rows in batches within a single transaction.
         
@@ -319,7 +367,7 @@ class Select(Statement):
             yield batch
 
     
-    def __iter__(self) -> Generator[SqlRow, None, None]:
+    def __iter__(self) -> Generator[FetchRow, None, None]:
         """ 
         Select statement rows iterator
 
@@ -437,6 +485,10 @@ class Update(MutationalStatement):
 
 
     def _build(self, where_clause : str, *args : SqlValue) -> tuple[str, tuple[SqlValue, ...]]:
+
+        if not where_clause:
+            raise SqlEngineError("Update statement must have a where clause")
+
         set_clause = sql.format_list(self._set_clauses, brackets=False)
         query = f"UPDATE {self._tableschema["tablename"]} SET {set_clause} WHERE {where_clause};"
         return query, (*self._set_args, *args)

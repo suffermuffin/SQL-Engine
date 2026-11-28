@@ -6,7 +6,7 @@ from typing import overload, Literal, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 
-from .types import SqlValue, SqlRow
+from .types import SqlValue, SqlRow, FetchRow
 from ..exceptions import TransactionError, NestedTransactionError, OutsideTransactionError
 
 
@@ -37,18 +37,20 @@ class ConnectionManager:
 
     
     @overload
-    def _fetch(self, query : str, args : SqlRow, 
-               method : Literal["fetchone"]) -> SqlRow: ...
+    def _fetch(
+        self, query : str, args : SqlRow, method : Literal["fetchone"]
+    ) -> FetchRow | None: ...
     @overload
-    def _fetch(self, query : str, args : SqlRow, 
-               method : Literal["fetchall"]) -> list[SqlRow]: ...
+    def _fetch(
+        self, query : str, args : SqlRow, method : Literal["fetchall"]
+    ) -> list[FetchRow]: ...
 
     def _fetch(
             self, 
             query  : str, 
             args   : SqlRow = (), 
             method : Literal["fetchone", "fetchall"] = "fetchall"
-        ) -> SqlRow | list[SqlRow]:
+        ) -> FetchRow | list[FetchRow] | None:
         
         logger.debug(f"{self.database}: {query} {args}")
 
@@ -118,7 +120,7 @@ class ConnectionManager:
         return self._execute(query, args, method="executemany")
 
 
-    def fetchone(self, query : str, *args : SqlValue) -> SqlRow:
+    def fetchone(self, query : str, *args : SqlValue) -> FetchRow | None:
         """
         Fetch first row based on `query`
 
@@ -127,12 +129,12 @@ class ConnectionManager:
             *args (tuple[SqlValue, ...]): Arguments to the execution
 
         Returns:
-            row (SqlRow): Single row
+            row (FetchRow | None): Single row
         """
         return self._fetch(query, args, method="fetchone")
     
 
-    def fetchmany(self, query : str, *args : SqlValue, size : int = 1) -> list[SqlRow]:
+    def fetchmany(self, query : str, *args : SqlValue, size : int = 1) -> list[FetchRow]:
         """
         Fetch first `size` rows based on `query`
 
@@ -142,7 +144,7 @@ class ConnectionManager:
             size (int): Number of rows to return
 
         Returns:
-            rows (list[SqlRow]): list of `size` rows
+            rows (list[FetchRow]): list of `size` rows
         """
         logger.debug(f"{self.database}: {query} {args}")
 
@@ -156,7 +158,7 @@ class ConnectionManager:
             return cursor.fetchmany(size)
     
 
-    def fetchall(self, query : str, *args : SqlValue) -> list[SqlRow]:
+    def fetchall(self, query : str, *args : SqlValue) -> list[FetchRow]:
         """
         Fetch all rows based on `query`
 
@@ -165,7 +167,7 @@ class ConnectionManager:
             *args (tuple[SqlValue, ...]): Arguments to the execution
 
         Returns:
-            rows (list[SqlRow]): list of rows
+            rows (list[FetchRow]): list of rows
         """
         return self._fetch(query, args, method="fetchall")
 

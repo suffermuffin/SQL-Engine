@@ -32,7 +32,7 @@
 ## SqlTableMixin Objects
 
 ```python
-class SqlTableMixin()
+class SqlTableMixin(metaclass=SqlTableMeta)
 ```
 
 Lightweight wrapper for SQLite3 tables
@@ -248,7 +248,8 @@ Rollback current transaction
 
 ```python
 def __getitem__(
-        key: tuple[SqlValue, ...] | SqlValue | slice) -> SqlRow | list[SqlRow]
+        key: tuple[SqlValue, ...] | SqlValue | slice
+) -> FetchRow | list[FetchRow]
 ```
 
 Get row by primary key
@@ -914,7 +915,7 @@ Limit number of returned rows
 #### fetchone
 
 ```python
-def fetchone() -> SqlRow
+def fetchone() -> FetchRow | None
 ```
 
 Fetch first row
@@ -924,7 +925,7 @@ Fetch first row
 #### fetchmany
 
 ```python
-def fetchmany(size: int = 1) -> list[SqlRow]
+def fetchmany(size: int = 1) -> list[FetchRow]
 ```
 
 Fetch first `size` rows
@@ -934,7 +935,7 @@ Fetch first `size` rows
 #### fetchall
 
 ```python
-def fetchall() -> list[SqlRow]
+def fetchall() -> list[FetchRow]
 ```
 
 Fetch all rows
@@ -944,7 +945,8 @@ Fetch all rows
 #### fetchmany\_iterator
 
 ```python
-def fetchmany_iterator(batch_size: int) -> Generator[list[SqlRow], None, None]
+def fetchmany_iterator(
+        batch_size: int) -> Generator[list[FetchRow], None, None]
 ```
 
 Yields all rows in batches within a single transaction.
@@ -968,7 +970,7 @@ with table.transaction():
 #### \_\_iter\_\_
 
 ```python
-def __iter__() -> Generator[SqlRow, None, None]
+def __iter__() -> Generator[FetchRow, None, None]
 ```
 
 Select statement rows iterator
@@ -1067,7 +1069,7 @@ Can be used in transaction using `transaction()` manager.
 #### fetchone
 
 ```python
-def fetchone(query: str, *args: SqlValue) -> SqlRow
+def fetchone(query: str, *args: SqlValue) -> FetchRow | None
 ```
 
 Fetch first row based on `query`
@@ -1080,14 +1082,14 @@ Fetch first row based on `query`
 
 **Returns**:
 
-- `row` _SqlRow_ - Single row
+- `row` _FetchRow | None_ - Single row
 
 <a id="sqlengine._internal.connection_manager.ConnectionManager.fetchmany"></a>
 
 #### fetchmany
 
 ```python
-def fetchmany(query: str, *args: SqlValue, size: int = 1) -> list[SqlRow]
+def fetchmany(query: str, *args: SqlValue, size: int = 1) -> list[FetchRow]
 ```
 
 Fetch first `size` rows based on `query`
@@ -1101,14 +1103,14 @@ Fetch first `size` rows based on `query`
 
 **Returns**:
 
-- `rows` _list[SqlRow]_ - list of `size` rows
+- `rows` _list[FetchRow]_ - list of `size` rows
 
 <a id="sqlengine._internal.connection_manager.ConnectionManager.fetchall"></a>
 
 #### fetchall
 
 ```python
-def fetchall(query: str, *args: SqlValue) -> list[SqlRow]
+def fetchall(query: str, *args: SqlValue) -> list[FetchRow]
 ```
 
 Fetch all rows based on `query`
@@ -1121,7 +1123,7 @@ Fetch all rows based on `query`
 
 **Returns**:
 
-- `rows` _list[SqlRow]_ - list of rows
+- `rows` _list[FetchRow]_ - list of rows
 
 <a id="sqlengine._internal.connection_manager.ConnectionManager.in_transaction"></a>
 

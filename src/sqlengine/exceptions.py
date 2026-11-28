@@ -19,6 +19,10 @@ class TableDeclarationError(SqlEngineError):
     """ Errors of table declaration """
     pass
 
+class TableIndexError(SqlEngineError, KeyError):
+    """ Errors of table index """
+    pass
+
 class SqlEngineWarning(UserWarning):
     """ Warnings linked to sqlengine module """
     pass

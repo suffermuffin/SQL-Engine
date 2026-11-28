@@ -6,13 +6,15 @@ from typing  import Sequence, Literal, Any
 from typing  import overload
 from pathlib import Path
 
+from .exceptions import TableIndexError
+
 from ._internal.metaclasses import SqlTableMeta
 
 from ._internal import sqlgen as sql
 from ._internal.repr import to_html
 
 from ._internal import ConnectionManager, Select, Update, Delete
-from ._internal.types import SqlRow, SqlValue, ColumnType
+from ._internal.types import FetchRow, SqlRow, SqlValue, ColumnType
 from ._internal.types import Schema
 from ._internal.types import register_resolve_types
 
@@ -68,7 +70,9 @@ class SqlTableMixin(metaclass=SqlTableMeta):
 
         self.database = database
 
-        resolved_types, connection_params = register_resolve_types(self.__types__, **connection_params)
+        resolved_types, connection_params = register_resolve_types(
+            self.__types__, **connection_params
+        )
 
         self._connection_manager = ConnectionManager(database, **connection_params)
         self.__types_sql__       = resolved_types
@@ -248,40 +252,55 @@ class SqlTableMixin(metaclass=SqlTableMeta):
 
     def __len__(self) -> int:
         
-        length = self.select.aggregate("COUNT").fetchone()[0]
+        length = self.select.aggregate("COUNT").fetchone()
         
-        if not isinstance(length, int):
+        if not isinstance(length, tuple) or not isinstance(length[0], int):
             raise ValueError("Unreachable")
         
-        return length
+        return length[0]
 
     
     @overload
-    def __getitem__(self, key : tuple[SqlValue, ...] | SqlValue) -> SqlRow: ...
+    def __getitem__(self, key : tuple[SqlValue, ...] | SqlValue) -> FetchRow: ...
     @overload
-    def __getitem__(self, key : slice) -> list[SqlRow]: ...
+    def __getitem__(self, key : slice) -> list[FetchRow]: ...
     
-    def __getitem__(self, key : tuple[SqlValue, ...] | SqlValue | slice ) -> SqlRow | list[SqlRow]:
+    def __getitem__(
+            self, key : tuple[SqlValue, ...] | SqlValue | slice
+        ) -> FetchRow | list[FetchRow]:
         """ Get row by primary key """
 
         if len(self.primary) > 1 and not (isinstance(key, tuple) and len(key) == len(self.primary)):
-            raise IndexError("`key` expected to be a tuple of equal leght to `primary` for multi index tables")
+            raise TableIndexError(
+                "`key` expected to be a tuple of equal legth to "
+                "`primary` for multi index tables"
+            )
             
         select = self.select
 
         
-        def resolve_slice(key : slice) -> tuple[int, int, int]:
+        def resolve_slice(key : slice) -> tuple[int, int, int] | None:
             
             primary = self.primary[0]
 
             if key.start is None:
-                start = select(primary).aggregate('MIN').fetchone()[0] or 0
+                start_tup = select(primary).aggregate('MIN').fetchone()
+                
+                if start_tup is None:
+                    return None
+                
+                start = start_tup[0] or 0
                 select.reset()
             else:
                 start = key.start
 
             if key.stop is None:
-                stop = select(primary).aggregate('MAX').fetchone()[0] or 0
+                stop_tup = select(primary).aggregate('MAX').fetchone()
+
+                if stop_tup is None:
+                    return None
+
+                stop = stop_tup[0] or 0
                 select.reset()
             else:
                 stop = key.stop
@@ -292,7 +311,10 @@ class SqlTableMixin(metaclass=SqlTableMeta):
                 step = key.step
 
             if not (isinstance(start, int) and isinstance(stop, int)):
-                raise IndexError("Looks like like `primary` key is not integer type, or you passed non-integer slice")
+                raise TableIndexError(
+                    "Looks like like `primary` key "
+                    "is not integer type, or you passed non-integer slice"
+                )
             
             return start, stop, step
             
@@ -300,7 +322,12 @@ class SqlTableMixin(metaclass=SqlTableMeta):
         if isinstance(key, slice):
             
             primary = self.primary[0]
-            start, stop, step = resolve_slice(key)
+            resolved_slice = resolve_slice(key)
+
+            if resolved_slice is None:
+                return []
+
+            start, stop, step = resolved_slice
 
             if abs(step) == 1:
                 _start = min(start, stop)
@@ -319,10 +346,22 @@ class SqlTableMixin(metaclass=SqlTableMeta):
 
             for col, val in zip(self.primary, key):
                 select.where.eq(col, val)
-            return select.fetchone()
+
+            out = select.fetchone()
+
+            if out is None:
+                raise TableIndexError(f"Key `{key}` is not in the table index")
+
+            return out
 
         select.where.eq(self.primary[0], key)
-        return select.fetchone()
+        
+        out = select.fetchone()
+        
+        if out is None:
+            raise TableIndexError(f"Key `{key}` is not in the table index")
+        
+        return out
     
 
     @property

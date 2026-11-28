@@ -1,5 +1,3 @@
-
-
 # Examples
 
 **and under the hood queries**

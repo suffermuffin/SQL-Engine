@@ -477,7 +477,9 @@ class TestSqlTable(unittest.TestCase):
         table.delete.where.eq("ID", 0).then.execute()
         length_after = len(table)
         self.assertEqual(lenght_init - 1, length_after)
-        self.assertEqual(table[0], None)
+        
+        with self.assertRaises(exceptions.TableIndexError):
+            table[0]
 
     
     def test_multiple_statements(self):
@@ -694,9 +696,11 @@ class TestSqlTable(unittest.TestCase):
                 
                 self.assertEqual(len(table), 1)
 
-                dt = table.select("time_at").fetchone()[0]
+                dt_row = table.select("time_at").fetchone()
+
+                assert isinstance(dt_row, tuple)
                 
-                self.assertIsInstance(dt, DateTime)
+                self.assertIsInstance(dt_row[0], DateTime)
     
 
     def test_kwargs_insert(self):
@@ -956,21 +960,29 @@ class TestSqlTable(unittest.TestCase):
         table.insert_many(EMPLOYEES_DATA)
 
         # COUNT
-        count = table.select.aggregate("COUNT").fetchone()[0]
-        self.assertEqual(count, len(EMPLOYEES_DATA))
+        count = table.select.aggregate("COUNT").fetchone()
+        assert isinstance (count, tuple)
+        self.assertEqual(count[0], len(EMPLOYEES_DATA))
 
         # SUM
-        total_salary = table.select("salary").aggregate("SUM").fetchone()[0]
+        total_salary = table.select("salary").aggregate("SUM").fetchone()
+        assert isinstance (total_salary, tuple)
         expected_sum = sum(row[3] for row in EMPLOYEES_DATA)
 
-        assert isinstance(total_salary, float)
+        assert isinstance(total_salary[0], float)
 
-        self.assertAlmostEqual(total_salary, expected_sum)
+        self.assertAlmostEqual(total_salary[0], expected_sum)
 
         # AVG, MIN, MAX
-        avg = table.select("salary").aggregate("AVG").fetchone()[0]
-        min_ = table.select("salary").aggregate("MIN").fetchone()[0]
-        max_ = table.select("salary").aggregate("MAX").fetchone()[0]
+        avg = table.select("salary").aggregate("AVG").fetchone()
+        assert isinstance(avg, tuple)
+        avg=avg[0]
+        min_ = table.select("salary").aggregate("MIN").fetchone()
+        assert isinstance(min_, tuple)
+        min_=min_[0]
+        max_ = table.select("salary").aggregate("MAX").fetchone()
+        assert isinstance(max_, tuple)
+        max_=max_[0]
         
         assert isinstance(avg, float)
 
@@ -1044,7 +1056,9 @@ class TestSqlTable(unittest.TestCase):
 
         table.delete.where.eq("ID", 7).then.execute()
         self.assertEqual(len(table), initial_len - 1)
-        self.assertIsNone(table[7])
+
+        with self.assertRaises(exceptions.TableIndexError):
+            table[7]
 
         # Can't delete without where
         with self.assertRaises(exceptions.SqlEngineError):

@@ -56,6 +56,11 @@ class SqlTableMeta(type):
 
     def _validate_attributes(self) -> None:
 
+        if self.__tablename__.lower() == "table":
+            raise TableDeclarationError(
+                "Can't use 'table' as `__tablename__`. It's a restricted syntax word in sql."
+            )
+
         missing_attrs = [
             attr for attr in 
             [ "__columns__", "__types__", "__primary__", "__tablename__"]

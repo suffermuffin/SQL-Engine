@@ -20,6 +20,7 @@ type SqlValue   = str | int | float | bytes | None | CustomType
 type SqlRow     = tuple[SqlValue, ...]
 type SqlType    = type[str | int | float | bytes | bool | CustomType]
 type ColumnType = SqlType | str | UnionType
+type FetchRow   = tuple[Any, ...]
 
 
 class Schema(TypedDict):

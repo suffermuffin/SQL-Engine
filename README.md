@@ -57,7 +57,18 @@ table.select("InvoiceId", "CustomerId", "BillingAddress", "BillingCountry", "Tot
 
 ## Purpose
 
-It's a tiny little modern ORM-like that lets you prototype your databases locally with great flexibility. Also, it can be used in production apps to store and retrieve data, because all select, update, delete queries are parametrized. But it does not restrict you from using your own queries which might not be parameterized with methods like `select.custom()` and `where.custom()`. Flexibility is a go to for this library.
+It's a tiny little modern ORM-like that lets you prototype your databases locally with great flexibility. Also, it can be used in production apps to store and retrieve data, because all **values** in select, update, delete and insert queries are parametrized. But it does not restrict you from using your own queries which might not be parameterized with methods like `select.custom_query()` and `where.custom()`. Flexibility is a go to for this library.
+
+> [!WARNING]
+> **Column names are raw SQL.** Values are always passed as parameters, but column names and expressions given as strings are inserted into the query exactly as written. That is what lets you write `select("COUNT(x)")` or `order_by("Salary * 2")`, but it also means that such strings must never come from user input, or it opens the way to SQL injection:
+>
+> ```py
+> table.select("Name").where.eq("ID", user_input)        # safe, value is a parameter
+> table.select("Name").where.eq(user_input, 5)           # unsafe, column name is raw SQL
+> table.select("Name").order_by(request.args["sort"])    # unsafe
+> ```
+>
+> If a column name has to depend on user input, check it against `table.columns` first.
 
 And last (but not least) is data inspection. If you need to quickly inspect existing .db file but don't want to install yet another heavy ORM with a lot of unused dependencies and features, you might look into SqlEngine, as it uses only native python modules, implements dynamic schema builder and has a good synergy with Jupyter Notebook.
 

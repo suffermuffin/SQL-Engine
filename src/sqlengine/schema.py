@@ -30,16 +30,16 @@ def get_database_tablenames(database : str, cursor : sqlite3.Cursor | None = Non
 def get_table_schema(database : str, tablename : str, cursor : sqlite3.Cursor | None = None) -> Schema | None:
     """ Constructs `Schema` from provided `database` and `tablename` if this table exists """
     
-    query = f"PRAGMA table_info({tablename});"
+    query = "SELECT * FROM pragma_table_info(?);"
 
     if cursor:
-        cursor.execute(query)
+        cursor.execute(query, (tablename,))
         column_types = cursor.fetchall()
     
     else:
         with sqlite3.connect(database) as conn:
             cur = conn.cursor()
-            cur.execute(query)
+            cur.execute(query, (tablename,))
             column_types = cur.fetchall()
     
     if not column_types:

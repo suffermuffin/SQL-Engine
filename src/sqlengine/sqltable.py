@@ -156,7 +156,7 @@ class SqlTableMixin(metaclass=SqlTableMeta):
         ```
         """
         columns = self.columns[:len(args)]
-        columns.extend(kwargs.keys())
+        columns.extend(sql.resolve_columns(kwargs.keys(), self.columns))
         query = sql.insert_row(self.tablename, columns)
         self._connection_manager.execute(query, *args, *kwargs.values())
 
@@ -180,7 +180,7 @@ class SqlTableMixin(metaclass=SqlTableMeta):
         ```
         """
         columns = self.columns[:len(args)]
-        columns.extend(kwargs.keys())
+        columns.extend(sql.resolve_columns(kwargs.keys(), self.columns))
         query = sql.upsert(self.tablename, columns, self.primary)
         self._connection_manager.execute(query, *args, *kwargs.values())
 

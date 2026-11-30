@@ -305,7 +305,7 @@ SELECT statement builder and fetcher
 
   
 ```python
-table.select("Email").where.eq("SupportRepId", 3).then.aggregate("COUNT").scalar()
+table.select("Email").where.eq("SupportRepId", 3).then.aggregate("COUNT").fetch.scalar()
 ```
 
 <a id="sqlengine.sqltable.SqlTableMixin.columns"></a>
@@ -910,115 +910,27 @@ def limit(n: int) -> Self
 
 Limit number of returned rows
 
-<a id="sqlengine._internal.statements.Select.first"></a>
+<a id="sqlengine._internal.statements.Select.fetch"></a>
 
-#### first
-
-```python
-def first() -> FetchRow | None
-```
-
-Fetch first row
-
-<a id="sqlengine._internal.statements.Select.fetchmany"></a>
-
-#### fetchmany
+#### fetch
 
 ```python
-def fetchmany(size: int = 1) -> list[FetchRow]
+@property
+def fetch() -> AnyFetch
 ```
 
-Fetch first `size` rows
+Builds the query and wraps it into a `Fetch` that executes it:
+`first`, `one`, `sole`, `many`, `all`, `scalar`, `iter` and `itermany`.
 
-<a id="sqlengine._internal.statements.Select.fetchall"></a>
-
-#### fetchall
-
-```python
-def fetchall() -> list[FetchRow]
-```
-
-Fetch all rows
-
-<a id="sqlengine._internal.statements.Select.fetchone"></a>
-
-#### fetchone
-
-```python
-def fetchone() -> FetchRow
-```
-
-Same as `first` but if query returns `None` - will raise `TableIndexError`
-
-<a id="sqlengine._internal.statements.Select.one"></a>
-
-#### one
-
-```python
-def one() -> FetchRow
-```
-
-Fetch exactly one row if only one row for this query exists.
-Otherwise, raise `TableIndexError`
-
-<a id="sqlengine._internal.statements.Select.scalar"></a>
-
-#### scalar
-
-```python
-def scalar(default: T | None = None) -> Any | T | None
-```
-
-Value of the first column of the first row, or `default`.
-
-`default` replaces `None` in both cases where it can occur: when the
-query matches no rows, and when the fetched value itself is `NULL`.
-Other falsy values (`0`, `""`, `False`) are returned as is.
-
-**Arguments**:
-
-- `default` _T_ - Value returned instead of `None`. Defaults to `None`
-  
-
-**Returns**:
-
-- `scalar` _Any | T_ - First column of the first row, or `default`
-  
+The query is built at the moment of access, so later changes
+to this statement don't affect the returned `Fetch`.
 
 **Example**:
 
   
 ```python
-# Any | None
-n_rows = table.select.aggregate("COUNT").scalar()
-
-# Any | float
-top = table.select("Salary").aggregate("MAX").scalar(default=0.0) 
-```
-
-<a id="sqlengine._internal.statements.Select.fetchmany_iterator"></a>
-
-#### fetchmany\_iterator
-
-```python
-def fetchmany_iterator(
-        batch_size: int) -> Generator[list[FetchRow], None, None]
-```
-
-Yields all rows in batches within a single transaction.
-
-**Arguments**:
-
-- `batch_size` _int_ - Size of each batch
-  
-
-**Example**:
-
-  
-```python
-with table.transaction():
-    for batch in table.select.where.gt("Age", 30).then.fetchmany_iterator(1000):
-        process_batch(batch)
+table.select("Name").where.eq("ID", 3).then.fetch.one()
+table.select.aggregate("COUNT").fetch.scalar(default=0)
 ```
 
 <a id="sqlengine._internal.statements.Select.__iter__"></a>
@@ -1026,10 +938,11 @@ with table.transaction():
 #### \_\_iter\_\_
 
 ```python
-def __iter__() -> Generator[FetchRow, None, None]
+def __iter__() -> Iterator[FetchRow]
 ```
 
-Select statement rows iterator
+Select statement rows iterator, same as `fetch.iter()`.
+Requires an open transaction.
 
 **Example**:
 
@@ -1119,135 +1032,6 @@ Can be used in transaction using `transaction()` manager.
 
 - `query` _str_ - SQL query to execute on SQLite3 DB
 - `args` _list[tuple[SqlValue, ...]]_ - Arguments to the execution
-
-<a id="sqlengine._internal.connection_manager.ConnectionManager.first"></a>
-
-#### first
-
-```python
-def first(query: str, *args: SqlValue) -> FetchRow | None
-```
-
-Fetch first row based on `query`
-
-**Arguments**:
-
-- `query` _str_ - SQL query
-- `*args` _tuple[SqlValue, ...]_ - Arguments to the execution
-  
-
-**Returns**:
-
-- `row` _FetchRow | None_ - Single row
-
-<a id="sqlengine._internal.connection_manager.ConnectionManager.fetchmany"></a>
-
-#### fetchmany
-
-```python
-def fetchmany(query: str, *args: SqlValue, size: int = 1) -> list[FetchRow]
-```
-
-Fetch first `size` rows based on `query`
-
-**Arguments**:
-
-- `query` _str_ - SQL query
-- `*args` _tuple[SqlValue, ...]_ - Arguments to the execution
-- `size` _int_ - Number of rows to return
-  
-
-**Returns**:
-
-- `rows` _list[FetchRow]_ - list of `size` rows
-
-<a id="sqlengine._internal.connection_manager.ConnectionManager.fetchall"></a>
-
-#### fetchall
-
-```python
-def fetchall(query: str, *args: SqlValue) -> list[FetchRow]
-```
-
-Fetch all rows based on `query`
-
-**Arguments**:
-
-- `query` _str_ - SQL query
-- `*args` _tuple[SqlValue, ...]_ - Arguments to the execution
-  
-
-**Returns**:
-
-- `rows` _list[FetchRow]_ - list of rows
-
-<a id="sqlengine._internal.connection_manager.ConnectionManager.fetchone"></a>
-
-#### fetchone
-
-```python
-def fetchone(query: str, *args: SqlValue) -> FetchRow
-```
-
-Same as `first` but if query returns `None` - will raise `TableIndexError`
-
-**Arguments**:
-
-- `query` _str_ - SQL query
-- `*args` _tuple[SqlValue, ...]_ - Arguments to the execution
-  
-
-**Returns**:
-
-- `row` _FetchRow_ - Single row
-
-<a id="sqlengine._internal.connection_manager.ConnectionManager.one"></a>
-
-#### one
-
-```python
-def one(query: str, *args: SqlValue) -> FetchRow
-```
-
-Fetch exactly one row if only one row for this query exists.
-Otherwise, raise `TableIndexError`
-
-**Arguments**:
-
-- `query` _str_ - SQL query
-- `*args` _tuple[SqlValue, ...]_ - Arguments to the execution
-  
-
-**Returns**:
-
-- `row` _FetchRow_ - Single row
-
-<a id="sqlengine._internal.connection_manager.ConnectionManager.scalar"></a>
-
-#### scalar
-
-```python
-def scalar(query: str,
-           *args: SqlValue,
-           default: T | None = None) -> Any | T | None
-```
-
-Value of the first column of the first row, or `default`.
-
-`default` replaces `None` in both cases where it can occur: when the
-query matches no rows, and when the fetched value itself is `NULL`.
-Other falsy values (`0`, `""`, `False`) are returned as is.
-
-**Arguments**:
-
-- `query` _str_ - SQL query
-- `*args` _tuple[SqlValue, ...]_ - Arguments to the execution
-- `default` _T_ - Keyword-only. Value returned instead of `None`. Defaults to `None`
-  
-
-**Returns**:
-
-- `scalar` _Any | T_ - First column of the first row, or `default`
 
 <a id="sqlengine._internal.connection_manager.ConnectionManager.in_transaction"></a>
 

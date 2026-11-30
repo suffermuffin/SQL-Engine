@@ -49,11 +49,11 @@ def to_csv(
         writer.writerow(columns)
         
         if not stream_batch_size:
-            repr_rows = builder.fetchall()
+            repr_rows = builder.fetch.all()
             writer.writerows(repr_rows)
             return
         
-        for rows in builder.fetchmany_iterator(stream_batch_size):
+        for rows in builder.fetch.itermany(stream_batch_size):
             writer.writerows(rows)
 
 
@@ -82,7 +82,7 @@ def to_dicts(builder : Select | Where[Select] | SqlTableMixin) -> list[dict[str,
         raise SqlEngineError("Aggregated queries are not supported")
     
     columns = builder._resolve_columns()
-    rows = builder.fetchall()
+    rows = builder.fetch.all()
 
     return [dict(zip(columns, row)) for row in rows]
 
@@ -126,5 +126,5 @@ def to_dicts_stream(
     
     columns = builder._resolve_columns()
 
-    for rows in builder.fetchmany_iterator(batch_size):
+    for rows in builder.fetch.itermany(batch_size):
         yield [dict(zip(columns, row)) for row in rows]

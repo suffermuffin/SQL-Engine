@@ -1,12 +1,12 @@
-from typing import Sequence, Literal, Generator, Self, Any, overload
+from typing import Sequence, Literal, Iterator, Self
 from abc    import ABC, abstractmethod
 
 from . import sqlgen as sql
 from .connection_manager import ConnectionManager
+from .fetch import Fetch, AnyFetch
 
 from .types import SqlValue, Schema, FetchRow
-from .repr  import to_html
-from ..exceptions import SqlEngineError, OutsideTransactionError
+from ..exceptions import SqlEngineError
 
 
 class Where[T : "Statement"]:
@@ -272,104 +272,30 @@ class Select(Statement):
         self._limit = n
         return self
     
-
-    def first(self) -> FetchRow | None:
-        """ Fetch first row """
-        query, args = self.build()
-        return self._connection.first(query, *args)
-        
-
-    def fetchmany(self, size : int = 1) -> list[FetchRow]:
-        """ Fetch first `size` rows """
-        query, args = self.build()
-        return self._connection.fetchmany(query, *args, size=size)
-
-    
-    def fetchall(self) -> list[FetchRow]:
-        """ Fetch all rows """
-        query, args = self.build()
-        return self._connection.fetchall(query, *args)
-
-
-    def fetchone(self) -> FetchRow:
-        """ Same as `first` but if query returns `None` - will raise `TableIndexError` """
-        query, args = self.build()
-        return self._connection.fetchone(query, *args)
-
-
-    def one(self) -> FetchRow:
+    @property
+    def fetch(self) -> AnyFetch:
         """
-        Fetch exactly one row if only one row for this query exists.
-        Otherwise, raise `TableIndexError`
-        """
-        query, args = self.build()
-        return self._connection.one(query, *args)
+        Builds the query and wraps it into a `Fetch` that executes it:
+        `first`, `one`, `sole`, `many`, `all`, `scalar`, `iter` and `itermany`.
 
-
-    @overload
-    def scalar(self) -> Any | None: ...
-    @overload
-    def scalar[T](self, default : T) -> Any | T: ...
-
-    def scalar[T](self, default : T | None = None) -> Any | T | None:
-        """
-        Value of the first column of the first row, or `default`.
-
-        `default` replaces `None` in both cases where it can occur: when the
-        query matches no rows, and when the fetched value itself is `NULL`.
-        Other falsy values (`0`, `""`, `False`) are returned as is.
-
-        Args:
-            default (T): Value returned instead of `None`. Defaults to `None`
-
-        Returns:
-            scalar (Any | T): First column of the first row, or `default`
+        The query is built at the moment of access, so later changes
+        to this statement don't affect the returned `Fetch`.
 
         Example:
 
         ```python
-        # Any | None
-        n_rows = table.select.aggregate("COUNT").scalar()
-        
-        # Any | float
-        top = table.select("Salary").aggregate("MAX").scalar(default=0.0) 
+        table.select("Name").where.eq("ID", 3).then.fetch.one()
+        table.select.aggregate("COUNT").fetch.scalar(default=0)
         ```
         """
         query, args = self.build()
-        return self._connection.scalar(query, *args, default=default)
-    
+        return Fetch(query, *args, connection_manager=self._connection)
 
-    def fetchmany_iterator(self, batch_size: int) -> Generator[list[FetchRow], None, None]:
-        """
-        Yields all rows in batches within a single transaction.
-        
-        Args:
-            batch_size (int): Size of each batch
 
-        Example:
-
-        ```python
-        with table.transaction():
-            for batch in table.select.where.gt("Age", 30).then.fetchmany_iterator(1000):
-                process_batch(batch)
-        ```
-        """
-        if not self._connection.in_transaction():
-            raise OutsideTransactionError("To use the `fetchall_iterator()` method you have "
-                    "to keep open the transaction of the table")
-        
-        query, exec_args = self.build()
-
-        iter_cursor = self._connection.tx_conn.cursor()
-        iter_cursor.execute(query, exec_args)
-
-        while batch := iter_cursor.fetchmany(batch_size):
-            yield batch
-
-    
-    def __iter__(self) -> Generator[FetchRow, None, None]:
+    def __iter__(self) -> Iterator[FetchRow]:
         """ 
-        Select statement rows iterator
+        Select statement rows iterator, same as `fetch.iter()`.
+        Requires an open transaction.
 
         Example:
         
@@ -379,18 +305,8 @@ class Select(Statement):
                 process_row(row)
         ```
         """
-        
-        if not self._connection.in_transaction():
-            raise OutsideTransactionError("To use the `__iter__` method you have "
-                "to keep open the transaction of the table")
-        
-        query, exec_args = self.build()
-        
-        iter_cursor = self._connection.tx_conn.cursor()
-        iter_cursor.execute(query, exec_args)
 
-        while row := iter_cursor.fetchone(): 
-            yield row
+        return iter(self.fetch)
     
 
     def _build(self, where_clause : str, *args : SqlValue) -> tuple[str, tuple[SqlValue, ...]]:
@@ -437,16 +353,12 @@ class Select(Statement):
         )
 
 
-    def _repr_html_(self) -> str | None:
-        
-        if self._aggregate:
-            return None
-        
-        limit     = 26
-        columns   = self._resolve_columns()
-        repr_rows = self.fetchmany(limit)
+    def __repr__(self) -> str:
+        return repr(self.fetch)
 
-        return to_html(self._tableschema["tablename"], columns, repr_rows, limit=limit-1)
+
+    def _repr_html_(self) -> str | None:
+        return self.fetch._repr_html_()
     
 
 class Delete(MutationalStatement):

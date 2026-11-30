@@ -43,7 +43,7 @@ Should work just right
 table = Coordinates("temp/data.db")
 
 table.upsert(0, "Kazahstan", Point(43.2380, 76.8829), 14)
-point = table.select("coords").where.eq("ID", 0).then.fetchone()[0]
+point = table.select("coords").where.eq("ID", 0).then.fetch.scalar()
 
 isinstance(point, Point) # -> True
 ```

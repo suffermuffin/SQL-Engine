@@ -310,7 +310,7 @@ class TestSqlTable(unittest.TestCase):
 
             logging.getLogger("sqlengine").setLevel("CRITICAL")
             
-            for batch in biggest_table.select("*").fetchmany_iterator(1000):
+            for batch in biggest_table.select("*").fetch.itermany(1000):
                 copy_biggest_table.insert_many(batch)
             
             logging.getLogger("sqlengine").setLevel(LOG_LVL)
@@ -332,7 +332,7 @@ class TestSqlTable(unittest.TestCase):
         table.commit()
         table.conn.close()
 
-        rows = table.select.fetchall()
+        rows = table.select.fetch.all()
 
         self.assertEqual(len(rows), len(COORDS_DATA))
 
@@ -519,11 +519,11 @@ class TestSqlTable(unittest.TestCase):
         limit = 15
 
         with self.subTest("limit"):
-            rows = table.select.limit(limit).fetchall()
+            rows = table.select.limit(limit).fetch.all()
             self.assertEqual(len(rows), limit)
 
         with self.subTest("Order, limit and column"):
-            rows = table.select("CustomerId").limit(limit).order_by("CustomerId").fetchall()
+            rows = table.select("CustomerId").limit(limit).order_by("CustomerId").fetch.all()
             self.assertEqual(len(rows), limit)
             for row, idx in zip(rows, range(1, limit+1)):
                 self.assertEqual(len(row), 1)
@@ -539,7 +539,7 @@ class TestSqlTable(unittest.TestCase):
                 .then\
                     .order_by("CustomerId")\
                     .limit(50)\
-                    .fetchall()
+                    .fetch.all()
             
         table.conn.close()
 
@@ -557,7 +557,7 @@ class TestSqlTable(unittest.TestCase):
 
         
         with self.subTest("Copy customers"):
-            for _row in _table.select.fetchmany_iterator(50):
+            for _row in _table.select.fetch.itermany(50):
                 table.insert_many(_row)
             
             table.commit()
@@ -569,14 +569,14 @@ class TestSqlTable(unittest.TestCase):
         
             new_city = "Karaganda"
             table.update.set("City", new_city).where.eq("Country", "Czech Republic").then.execute()
-            rows = table.select("City").where.in_("CustomerId", (6, 5)).then.fetchall()
+            rows = table.select("City").where.in_("CustomerId", (6, 5)).then.fetch.all()
 
             for row in rows:
                 self.assertEqual(new_city, row[0])
 
         
         with self.subTest("Compare all cities"):
-            rows = table.select("City").where.eq("Country", "Czech Republic").then.fetchall()
+            rows = table.select("City").where.eq("Country", "Czech Republic").then.fetch.all()
             for row in rows:
                 self.assertEqual(new_city, row[0])
         
@@ -696,7 +696,7 @@ class TestSqlTable(unittest.TestCase):
                 
                 self.assertEqual(len(table), 1)
 
-                dt = table.select("time_at").scalar()
+                dt = table.select("time_at").fetch.scalar()
 
                 self.assertIsInstance(dt, DateTime)
     
@@ -931,16 +931,16 @@ class TestSqlTable(unittest.TestCase):
         self.assertEqual(args, ())
 
     
-    def test_select_columns_and_fetchone(self):
+    def test_select_columns_and_first(self):
         table = self.coord_table
         table.insert_many(COORDS_DATA)
 
         # __call__
-        row = table.select("ID", "name").where.eq("ID", 3).then.first()
+        row = table.select("ID", "name").where.eq("ID", 3).then.fetch.first()
         self.assertEqual(row, (3, "loc3"))
 
         # columns
-        row = table.select.columns("temp").where.eq("ID", 5).then.first()
+        row = table.select.columns("temp").where.eq("ID", 5).then.fetch.first()
         self.assertEqual(row, (5.5,))
 
     
@@ -948,7 +948,7 @@ class TestSqlTable(unittest.TestCase):
         table = self.coord_table
         table.insert_many(COORDS_DATA)
 
-        rows = table.select("ID", "temp").order_by("temp", ascending=False).limit(3).fetchall()
+        rows = table.select("ID", "temp").order_by("temp", ascending=False).limit(3).fetch.all()
         expected = [(10, 10.10), (7, 7.7), (6, 6.6)]
         self.assertEqual(rows, expected)
 
@@ -959,11 +959,11 @@ class TestSqlTable(unittest.TestCase):
 
         expected_sum = sum(row[3] for row in EMPLOYEES_DATA)
 
-        count = table.select.aggregate("COUNT").scalar()
-        total = table.select("salary").aggregate("SUM").scalar()
-        avg   = table.select("salary").aggregate("AVG").scalar()
-        min_  = table.select("salary").aggregate("MIN").scalar()
-        max_  = table.select("salary").aggregate("MAX").scalar()
+        count = table.select.aggregate("COUNT").fetch.scalar()
+        total = table.select("salary").aggregate("SUM").fetch.scalar()
+        avg   = table.select("salary").aggregate("AVG").fetch.scalar()
+        min_  = table.select("salary").aggregate("MIN").fetch.scalar()
+        max_  = table.select("salary").aggregate("MAX").fetch.scalar()
 
         self.assertEqual(count, len(EMPLOYEES_DATA))
         assert isinstance(total, float)
@@ -978,109 +978,125 @@ class TestSqlTable(unittest.TestCase):
             table.select.aggregate("COUNT").aggregate("SUM")
 
 
-    def test_select_first(self):
+    def test_fetch_one(self):
         table = self.coord_table
 
-        # no rows
+        # no rows: `one` raises, `first` returns None
         with self.assertRaises(exceptions.TableIndexError):
-            table.select.fetchone()
+            table.select.fetch.one()
+        self.assertIsNone(table.select.fetch.first())
 
         table.insert_many(COORDS_DATA)
 
         # exactly one match
-        row = table.select("ID", "name").where.eq("ID", 3).then.fetchone()
+        row = table.select("ID", "name").where.eq("ID", 3).then.fetch.one()
         self.assertEqual(row, (3, "loc3"))
 
         # several matches: returns the first one in query order
-        row = table.select("ID").where.eq("name", "loc0").then.order_by("ID", ascending=False).fetchone()
+        row = table.select("ID").where.eq("name", "loc0").then.order_by("ID", ascending=False).fetch.one()
         self.assertEqual(row, (2,))
 
         # no match
         with self.assertRaises(exceptions.TableIndexError):
-            table.select.where.eq("ID", 999).then.fetchone()
+            table.select.where.eq("ID", 999).then.fetch.one()
 
 
-    def test_select_one(self):
+    def test_fetch_sole(self):
         table = self.coord_table
 
         # no rows
         with self.assertRaises(exceptions.TableIndexError):
-            table.select.one()
+            table.select.fetch.sole()
 
         table.insert_many(COORDS_DATA)
 
         # exactly one match
-        row = table.select("ID", "name").where.eq("ID", 3).then.one()
+        row = table.select("ID", "name").where.eq("ID", 3).then.fetch.sole()
         self.assertEqual(row, (3, "loc3"))
 
         # several matches ("loc0" is used by IDs 0 and 2)
         with self.assertRaises(exceptions.TableIndexError):
-            table.select.where.eq("name", "loc0").then.one()
+            table.select.where.eq("name", "loc0").then.fetch.sole()
 
         # no match
         with self.assertRaises(exceptions.TableIndexError):
-            table.select.where.eq("ID", 999).then.one()
+            table.select.where.eq("ID", 999).then.fetch.sole()
 
         # inside a transaction
         with table.transaction():
-            row = table.select("ID").where.eq("ID", 5).then.one()
+            row = table.select("ID").where.eq("ID", 5).then.fetch.sole()
             self.assertEqual(row, (5,))
 
             with self.assertRaises(exceptions.TableIndexError):
-                table.select.where.eq("name", "loc0").then.one()
+                table.select.where.eq("name", "loc0").then.fetch.sole()
 
 
-    def test_select_scalar(self):
+    def test_fetch_scalar(self):
         table = self.coord_table
 
         # no rows
-        self.assertIsNone(table.select("temp").scalar())
-        self.assertEqual(table.select("temp").scalar(default=-1.0), -1.0)
-        self.assertEqual(table.select("temp").scalar(-1.0), -1.0)
+        self.assertIsNone(table.select("temp").fetch.scalar())
+        self.assertEqual(table.select("temp").fetch.scalar(default=-1.0), -1.0)
+        self.assertEqual(table.select("temp").fetch.scalar(-1.0), -1.0)
 
         # aggregates on an empty table
-        self.assertEqual(table.select.aggregate("COUNT").scalar(), 0)
-        self.assertIsNone(table.select("temp").aggregate("MAX").scalar())
-        self.assertEqual(table.select("temp").aggregate("MAX").scalar(default=0.0), 0.0)
+        self.assertEqual(table.select.aggregate("COUNT").fetch.scalar(), 0)
+        self.assertIsNone(table.select("temp").aggregate("MAX").fetch.scalar())
+        self.assertEqual(table.select("temp").aggregate("MAX").fetch.scalar(default=0.0), 0.0)
         self.assertEqual(len(table), 0)
 
         table.insert_many(COORDS_DATA)
         table.insert(11, None, Point(11, 11), 11.11)
 
         # first column of the first row
-        self.assertEqual(table.select("name", "temp").where.eq("ID", 3).then.scalar(), "loc3")
-        self.assertEqual(table.select("temp").order_by("temp", ascending=False).scalar(), 11.11)
+        self.assertEqual(table.select("name", "temp").where.eq("ID", 3).then.fetch.scalar(), "loc3")
+        self.assertEqual(table.select("temp").order_by("temp", ascending=False).fetch.scalar(), 11.11)
 
         # NULL value is replaced by default, same as a missing row
-        self.assertIsNone(table.select("name").where.eq("ID", 11).then.scalar())
-        self.assertEqual(table.select("name").where.eq("ID", 11).then.scalar(default="n/a"), "n/a")
+        self.assertIsNone(table.select("name").where.eq("ID", 11).then.fetch.scalar())
+        self.assertEqual(table.select("name").where.eq("ID", 11).then.fetch.scalar(default="n/a"), "n/a")
 
         # falsy values are kept as is (ID 0 has temp 0.0)
-        self.assertEqual(table.select("temp").where.eq("ID", 0).then.scalar(default=-1.0), 0.0)
+        self.assertEqual(table.select("temp").where.eq("ID", 0).then.fetch.scalar(default=-1.0), 0.0)
 
 
-    def test_select_fetchmany_and_iterator(self):
+    def test_fetch_many_and_iter(self):
         table = self.coord_table
         table.insert_many(COORDS_DATA)
 
-        # fetchmany
-        rows = table.select.limit(5).fetchmany(3)
+        # many
+        rows = table.select.limit(5).fetch.many(3)
         self.assertEqual(len(rows), 3)
 
-        # fetchmany_iterator
+        # itermany
         with table.transaction():
-            batches = list(table.select.fetchmany_iterator(2))
-        
+            batches = list(table.select.fetch.itermany(2))
+
             self.assertEqual(len(batches), 5)
-        
+
             all_rows = [row for batch in batches for row in batch]
             self.assertEqual(len(all_rows), len(COORDS_DATA))
 
-        # __iter__
+        # iter, `for row in fetch` and `for row in select` give the same rows
+        expected_ids = [row[0] for row in COORDS_DATA if row[0] > 2]
+
         with table.transaction():
-            rows_iter = list(table.select.where.gt("ID", 2).then)
-            expected_ids = [row[0] for row in COORDS_DATA if row[0] > 2]
-            self.assertEqual(len(rows_iter), len(expected_ids))
+            fetch = table.select.where.gt("ID", 2).then.fetch
+
+            self.assertEqual([row[0] for row in fetch.iter()], expected_ids)
+            self.assertEqual([row[0] for row in fetch], expected_ids)
+            self.assertEqual([row[0] for row in table.select.where.gt("ID", 2).then], expected_ids)
+
+        # errors are raised on the call itself, not on the first iteration
+        with self.assertRaises(exceptions.OutsideTransactionError):
+            table.select.fetch.iter()
+
+        with self.assertRaises(exceptions.OutsideTransactionError):
+            table.select.fetch.itermany(2)
+
+        with table.transaction():
+            with self.assertRaises(ValueError):
+                table.select.fetch.itermany(0)
 
     
     def test_select_repr_html(self):
@@ -1095,8 +1111,25 @@ class TestSqlTable(unittest.TestCase):
 
         self.assertIn("<table", html)
 
-        agg = table.select.aggregate("COUNT")
-        self.assertIsNone(agg._repr_html_())
+        # headers come from the query result, so aggregates and aliases are shown too
+        agg_html = table.select.aggregate("COUNT")._repr_html_()
+        assert isinstance(agg_html, str)
+        self.assertIn("COUNT(*)", agg_html)
+        self.assertIn(f">{len(COORDS_DATA)}<", agg_html)
+
+        custom_html = table.select.custom_query("SELECT name AS place, temp FROM Coordinates").fetch._repr_html_()
+        assert isinstance(custom_html, str)
+        self.assertIn(">place<", custom_html)
+        self.assertNotIn(">coords<", custom_html)
+
+        # `select`, `where` and `fetch` render the same table, without a caption
+        self.assertEqual(table.select.fetch._repr_html_(), html)
+        self.assertEqual(table.select.where._repr_html_(), html)
+        self.assertNotIn("<caption", html)
+
+        # works inside a transaction as well
+        with table.transaction():
+            self.assertEqual(table.select._repr_html_(), html)
 
     # UPDATE
     def test_update_execute(self):
@@ -1104,11 +1137,11 @@ class TestSqlTable(unittest.TestCase):
         table.insert_many(COORDS_DATA)
 
         table.update.set("temp", 99.9).where.eq("ID", 2).then.execute()
-        temp = table.select("temp").where.eq("ID", 2).then.scalar()
+        temp = table.select("temp").where.eq("ID", 2).then.fetch.scalar()
         self.assertEqual(temp, 99.9)
 
         table.update.set("name", "updated").where.in_("ID", [0, 3, 5]).then.execute()
-        rows = table.select("name").where.in_("ID", [0,3,5]).then.fetchall()
+        rows = table.select("name").where.in_("ID", [0,3,5]).then.fetch.all()
         names = [row[0] for row in rows]
         self.assertEqual(names, ["updated", "updated", "updated"])
 
@@ -1139,7 +1172,7 @@ class TestSqlTable(unittest.TestCase):
                 .lt("salary", 140)\
             .then\
                 .order_by("ID")\
-                .fetchall()
+                .fetch.all()
         
         
         expected = [(1, 111.1), (1, 111.1), (2, 122.2), (3, 133.3)]
@@ -1153,7 +1186,7 @@ class TestSqlTable(unittest.TestCase):
                 .eq("ID", 3)\
                 .join("OR")\
             .then\
-                .fetchall()
+                .fetch.all()
 
         expected_positions = [(row[0], row[1]) for row in EMPLOYEES_DATA if row[4] == "pos0" or row[0] == 3]
         self.assertEqual(len(rows), len(expected_positions))
@@ -1164,7 +1197,7 @@ class TestSqlTable(unittest.TestCase):
         table.insert_many(COORDS_DATA)
 
         # Completely custom query
-        rows = table.select.custom_query("SELECT name, temp FROM Coordinates WHERE ID > ?", 5).fetchall()
+        rows = table.select.custom_query("SELECT name, temp FROM Coordinates WHERE ID > ?", 5).fetch.all()
         expected = [(name, temp) for id_, name, _, temp in COORDS_DATA if id_ > 5]
         self.assertEqual(rows, expected)
 

@@ -199,7 +199,7 @@ class SqlTableMixin(metaclass=SqlTableMeta):
 
     def head(self, n : int = 5) -> list[SqlRow]:
         """ Returns first `n` rows unordered """
-        return self.select.limit(n).fetchall()
+        return self.select.limit(n).fetch.all()
     
 
     def in_transaction(self) -> bool:
@@ -247,11 +247,11 @@ class SqlTableMixin(metaclass=SqlTableMeta):
         if self.database == ":memory:":
             return None
         
-        return to_html(self.tablename, self.columns, self.head(11), 10)
+        return to_html(self.columns, self.head(11), 10)
     
 
     def __len__(self) -> int:
-        return self.select.aggregate("COUNT").scalar(default=0)
+        return self.select.aggregate("COUNT").fetch.scalar(default=0)
 
     
     @overload
@@ -278,13 +278,13 @@ class SqlTableMixin(metaclass=SqlTableMeta):
             primary = self.primary[0]
 
             if key.start is None:
-                start = select(primary).aggregate('MIN').scalar(default=0)
+                start = select(primary).aggregate('MIN').fetch.scalar(default=0)
                 select.reset()
             else:
                 start = key.start
 
             if key.stop is None:
-                stop = select(primary).aggregate('MAX').scalar(default=0)
+                stop = select(primary).aggregate('MAX').fetch.scalar(default=0)
                 select.reset()
             else:
                 stop = key.stop
@@ -313,12 +313,12 @@ class SqlTableMixin(metaclass=SqlTableMeta):
                 _stop  = max(start, stop)
                 
                 select.order_by(primary, step > 0).where.between(primary, _start, _stop)
-                return select.fetchall()
+                return select.fetch.all()
             
             ids = [i for i in range(start, stop, step)]
   
             select.order_by(primary, step > 0).where.in_(primary, ids)
-            return select.fetchall()
+            return select.fetch.all()
         
         
         if isinstance(key, tuple):
@@ -326,7 +326,7 @@ class SqlTableMixin(metaclass=SqlTableMeta):
             for col, val in zip(self.primary, key):
                 select.where.eq(col, val)
 
-            out = select.first()
+            out = select.fetch.first()
 
             if out is None:
                 raise TableIndexError(f"Key `{key}` is not in the table index")
@@ -335,7 +335,7 @@ class SqlTableMixin(metaclass=SqlTableMeta):
 
         select.where.eq(self.primary[0], key)
         
-        out = select.first()
+        out = select.fetch.first()
         
         if out is None:
             raise TableIndexError(f"Key `{key}` is not in the table index")
@@ -379,7 +379,7 @@ class SqlTableMixin(metaclass=SqlTableMeta):
         Example:
         
         ```python
-        table.select("Email").where.eq("SupportRepId", 3).then.aggregate("COUNT").scalar()
+        table.select("Email").where.eq("SupportRepId", 3).then.aggregate("COUNT").fetch.scalar()
         ```
         """
         return Select(self.conn, self.schema)

@@ -88,7 +88,7 @@ EmployeesDB: Transaction finished
 ## Query select with specified columns
 
 ```py
-table.select('Name', 'ID').where.eq('Occupation', 'CEO').then.fetchone()
+table.select('Name', 'ID').where.eq('Occupation', 'CEO').then.fetch.one()
 
 # Returns
 ('John', 0)
@@ -109,7 +109,7 @@ table.select\
         .eq('Occupation', 'CEO')\
         .join("OR")\
     .then\
-        .fetchall()
+        .fetch.all()
 
 # Returns
 [(0, 'John', 'CEO'),
@@ -133,7 +133,7 @@ table.select\
     .then\
         .order_by("ID", ascending=False)\
         .limit(5)\
-        .fetchall()
+        .fetch.all()
 
 # Returns
 [(7, 'Maria', 'seller'),
@@ -153,9 +153,9 @@ EmployeesDB: SELECT * FROM EmployeesDB WHERE Occupation IN (?, ?) ORDER BY ID DE
 ## Aggregate
 
 ```py
-table.select.where.eq("Occupation", "worker").then.aggregate("COUNT").fetchone()
+table.select.where.eq("Occupation", "worker").then.aggregate("COUNT").fetch.scalar()
 
-# -> (3,)
+# -> 3
 ```
 
 ```sql
@@ -179,7 +179,7 @@ EmployeesDB: DELETE FROM EmployeesDB WHERE ID = ?; (1,)
 ## Select all
 
 ```py
-table.select.fetchall()
+table.select.fetch.all()
 
 # Returns
 [(0, 'John', 'CEO'),
@@ -205,7 +205,7 @@ logger = logging.getLogger(__name__)
 
 with table.transaction():
     
-    batches = table.select('Name', 'ID').fetchmany_iterator(batch_size=2)
+    batches = table.select('Name', 'ID').fetch.itermany(2)
     
     for i, batch in enumerate(batches):
         logger.debug(f"batch {i}: {batch}")
@@ -255,7 +255,7 @@ with shared_connection(table1, table2, **table1.connection_params):
         if id1 == id2:
             table1.update.where.eq("ID", id2).then.set("Salary", temp).execute()
 
-table1.select.fetchall() # -> [(1, 2.5), (2, 30.0), (3, 12.5)]
+table1.select.fetch.all() # -> [(1, 2.5), (2, 30.0), (3, 12.5)]
 ```
 
 ```sql

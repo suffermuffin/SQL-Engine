@@ -2,7 +2,7 @@ import sqlite3
 import logging
 import os
 
-from typing import overload, Literal, Sequence, Any
+from typing import overload, Literal, Sequence, Callable
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -11,7 +11,6 @@ from ..exceptions import (
     TransactionError, 
     NestedTransactionError, 
     OutsideTransactionError,
-    TableIndexError
 )
 
 
@@ -47,26 +46,75 @@ class ConnectionManager:
     ) -> FetchRow | None: ...
     @overload
     def _fetch(
-        self, query : str, args : SqlRow, method : Literal["fetchall"]
+        self, query : str, args : SqlRow, method : Literal["fetchall", "fetchmany"], size : int = 1
     ) -> list[FetchRow]: ...
 
     def _fetch(
             self, 
             query  : str, 
             args   : SqlRow = (), 
-            method : Literal["fetchone", "fetchall"] = "fetchall"
+            method : Literal["fetchone", "fetchall", "fetchmany"] = "fetchall",
+            size   : int = 1
         ) -> FetchRow | list[FetchRow] | None:
-        
+        """
+        Executes `query` and fetches its rows with the cursor `method`.
+        Can be used in transaction using `transaction()` manager.
+
+        Args:
+            query (str): SQL query
+            args (tuple[SqlValue, ...]): Arguments to the execution
+            method (str): "fetchone", "fetchall" or "fetchmany"
+            size (int): Number of rows to fetch, used only by "fetchmany"
+        """
+        def read(cursor : sqlite3.Cursor) -> FetchRow | list[FetchRow] | None:
+            if method == "fetchmany":
+                return cursor.fetchmany(size)
+            return getattr(cursor, method)()
+
+        return self._read(query, args, read)
+
+
+    def _fetch_described(
+            self, 
+            query : str, 
+            args  : SqlRow = (), 
+            size  : int = 1
+        ) -> tuple[list[str], list[FetchRow]]:
+        """
+        Fetches first `size` rows together with the column names of the result,
+        taken from `cursor.description` (so aliases and expressions like `COUNT(*)` 
+        are named as SQLite reports them). Empty names list if query returns no columns.
+
+        Args:
+            query (str): SQL query
+            args (tuple[SqlValue, ...]): Arguments to the execution
+            size (int): Number of rows to fetch
+
+        Returns:
+            out (tuple[list[str], list[FetchRow]]): column names and rows
+        """
+        def read(cursor : sqlite3.Cursor) -> tuple[list[str], list[FetchRow]]:
+            columns = [col[0] for col in cursor.description or ()]
+            return columns, cursor.fetchmany(size)
+
+        return self._read(query, args, read)
+
+
+    def _read[R](self, query : str, args : SqlRow, read : Callable[[sqlite3.Cursor], R]) -> R:
+        """ 
+        Executes `query` on the transaction cursor, or on a new connection outside 
+        of transaction, and passes the cursor to `read` to collect the result
+        """
         logger.debug(f"{self.database}: {query} {args}")
 
         if self.in_transaction():
             self._trans_cursor.execute(query, args)
-            return getattr(self._trans_cursor, method)()
+            return read(self._trans_cursor)
 
         with self.connect() as conn:
             cursor = conn.cursor()
             cursor.execute(query, args)
-            return getattr(cursor, method)()
+            return read(cursor)
 
     
     @overload    
@@ -123,126 +171,6 @@ class ConnectionManager:
             args (list[tuple[SqlValue, ...]]): Arguments to the execution
         """
         return self._execute(query, args, method="executemany")
-
-
-    def first(self, query : str, *args : SqlValue) -> FetchRow | None:
-        """
-        Fetch first row based on `query`
-
-        Args:
-            query (str): SQL query
-            *args (tuple[SqlValue, ...]): Arguments to the execution
-
-        Returns:
-            row (FetchRow | None): Single row
-        """
-        return self._fetch(query, args, method="fetchone")
-    
-
-    def fetchmany(self, query : str, *args : SqlValue, size : int = 1) -> list[FetchRow]:
-        """
-        Fetch first `size` rows based on `query`
-
-        Args:
-            query (str): SQL query
-            *args (tuple[SqlValue, ...]): Arguments to the execution
-            size (int): Number of rows to return
-
-        Returns:
-            rows (list[FetchRow]): list of `size` rows
-        """
-        logger.debug(f"{self.database}: {query} {args}")
-
-        if self.in_transaction():
-            self._trans_cursor.execute(query, args)
-            return self._trans_cursor.fetchmany(size)
-
-        with self.connect() as conn:
-            cursor = conn.cursor()
-            cursor.execute(query, args)
-            return cursor.fetchmany(size)
-    
-
-    def fetchall(self, query : str, *args : SqlValue) -> list[FetchRow]:
-        """
-        Fetch all rows based on `query`
-
-        Args:
-            query (str): SQL query
-            *args (tuple[SqlValue, ...]): Arguments to the execution
-
-        Returns:
-            rows (list[FetchRow]): list of rows
-        """
-        return self._fetch(query, args, method="fetchall")
-
-
-    def fetchone(self, query : str, *args : SqlValue) -> FetchRow:
-        """ 
-        Same as `first` but if query returns `None` - will raise `TableIndexError` 
-        
-        Args:
-            query (str): SQL query
-            *args (tuple[SqlValue, ...]): Arguments to the execution
-
-        Returns:
-            row (FetchRow): Single row
-        """
-        if out := self.first(query, *args):
-            return out
-
-        raise TableIndexError("No rows exist for the provided query")
-
-
-    def one(self, query : str, *args : SqlValue) -> FetchRow:
-        """
-        Fetch exactly one row if only one row for this query exists.
-        Otherwise, raise `TableIndexError`
-        
-        Args:
-            query (str): SQL query
-            *args (tuple[SqlValue, ...]): Arguments to the execution
-
-        Returns:
-            row (FetchRow): Single row
-        """
-
-        out = self.fetchmany(query, *args, size=2)
-
-        if len(out) != 1:
-            raise TableIndexError(
-                "Expected exactly one row to be fetched, "
-                f"but got {'0' if len(out) < 1 else 'more than 1'}"
-            )
-
-        return out[0]
-
-
-    @overload
-    def scalar(self, query : str, *args : SqlValue) -> Any | None: ...
-    @overload
-    def scalar[T](self, query : str, *args : SqlValue, default : T) -> Any | T: ...
-
-    def scalar[T](self, query : str, *args : SqlValue, default : T | None = None) -> Any | T | None:
-        """
-        Value of the first column of the first row, or `default`.
-
-        `default` replaces `None` in both cases where it can occur: when the
-        query matches no rows, and when the fetched value itself is `NULL`.
-        Other falsy values (`0`, `""`, `False`) are returned as is.
-
-        Args:
-            query (str): SQL query
-            *args (tuple[SqlValue, ...]): Arguments to the execution
-            default (T): Keyword-only. Value returned instead of `None`. Defaults to `None`
-
-        Returns:
-            scalar (Any | T): First column of the first row, or `default`
-        """
-        out = self.first(query, *args)
-        value = out[0] if out is not None else None
-
-        return default if value is None else value
 
 
     def in_transaction(self) -> bool:

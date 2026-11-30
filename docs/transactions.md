@@ -20,7 +20,7 @@ data = [
 ]
 ```
 
-Transactions must be called with `with` statement. They allow to use `select.__iter__` and `select.fetchmany_iterator` methods that otherwise are not available.
+Transactions must be called with `with` statement. They allow to iterate over `select` and to use `select.fetch.iter` and `select.fetch.itermany` methods that otherwise are not available.
 
 ```py
 with table.transaction():
@@ -32,7 +32,7 @@ with table.transaction():
         assert(isinstance(age, int)) # typing is lacking in returning rows
         table.update.where.eq("ID", idx).then.set("Age", age + 1).execute()
     
-    older_homies = table.select.fetchall()
+    older_homies = table.select.fetch.all()
 
 older_homies
 
@@ -58,7 +58,7 @@ biggest_table.tablename, biggest_table.shape # -> ('Track', (9, 3503))
 
 ```
 
-With `shared_connection` you can also use `__iter__` and `fetchall_iterator` methods.
+With `shared_connection` you can also iterate over `select` and use `fetch.iter` and `fetch.itermany` methods.
 
 ```py
 from sqlengine.utils import shared_connection
@@ -68,7 +68,7 @@ copy_biggest_table = schema.table_from_schema(":memory:", biggest_table.schema)
 with shared_connection(copy_biggest_table, biggest_table, **biggest_table.connection_params):
     copy_biggest_table.create_table()
     
-    for batch in biggest_table.select.fetchmany_iterator(1000):
+    for batch in biggest_table.select.fetch.itermany(1000):
         copy_biggest_table.insert_many(batch)
 
     final_shape = copy_biggest_table.shape
@@ -106,8 +106,8 @@ table_copy.open_connection()
 
 table_copy.create_table()
 
-for rows in table_original.select.fetchmany_iterator(50):
-    table.insert_many(rows)
+for rows in table_original.select.fetch.itermany(50):
+    table_copy.insert_many(rows)
 
 table_copy.commit()
 

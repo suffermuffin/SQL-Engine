@@ -936,11 +936,11 @@ class TestSqlTable(unittest.TestCase):
         table.insert_many(COORDS_DATA)
 
         # __call__
-        row = table.select("ID", "name").where.eq("ID", 3).then.fetchone()
+        row = table.select("ID", "name").where.eq("ID", 3).then.first()
         self.assertEqual(row, (3, "loc3"))
 
         # columns
-        row = table.select.columns("temp").where.eq("ID", 5).then.fetchone()
+        row = table.select.columns("temp").where.eq("ID", 5).then.first()
         self.assertEqual(row, (5.5,))
 
     
@@ -983,21 +983,21 @@ class TestSqlTable(unittest.TestCase):
 
         # no rows
         with self.assertRaises(exceptions.TableIndexError):
-            table.select.first()
+            table.select.fetchone()
 
         table.insert_many(COORDS_DATA)
 
         # exactly one match
-        row = table.select("ID", "name").where.eq("ID", 3).then.first()
+        row = table.select("ID", "name").where.eq("ID", 3).then.fetchone()
         self.assertEqual(row, (3, "loc3"))
 
         # several matches: returns the first one in query order
-        row = table.select("ID").where.eq("name", "loc0").then.order_by("ID", ascending=False).first()
+        row = table.select("ID").where.eq("name", "loc0").then.order_by("ID", ascending=False).fetchone()
         self.assertEqual(row, (2,))
 
         # no match
         with self.assertRaises(exceptions.TableIndexError):
-            table.select.where.eq("ID", 999).then.first()
+            table.select.where.eq("ID", 999).then.fetchone()
 
 
     def test_select_one(self):

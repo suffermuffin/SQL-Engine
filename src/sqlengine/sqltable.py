@@ -326,7 +326,7 @@ class SqlTableMixin(metaclass=SqlTableMeta):
             for col, val in zip(self.primary, key):
                 select.where.eq(col, val)
 
-            out = select.fetchone()
+            out = select.first()
 
             if out is None:
                 raise TableIndexError(f"Key `{key}` is not in the table index")
@@ -335,7 +335,7 @@ class SqlTableMixin(metaclass=SqlTableMeta):
 
         select.where.eq(self.primary[0], key)
         
-        out = select.fetchone()
+        out = select.first()
         
         if out is None:
             raise TableIndexError(f"Key `{key}` is not in the table index")

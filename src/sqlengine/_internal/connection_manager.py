@@ -125,7 +125,7 @@ class ConnectionManager:
         return self._execute(query, args, method="executemany")
 
 
-    def fetchone(self, query : str, *args : SqlValue) -> FetchRow | None:
+    def first(self, query : str, *args : SqlValue) -> FetchRow | None:
         """
         Fetch first row based on `query`
 
@@ -177,9 +177,9 @@ class ConnectionManager:
         return self._fetch(query, args, method="fetchall")
 
 
-    def first(self, query : str, *args : SqlValue) -> FetchRow:
+    def fetchone(self, query : str, *args : SqlValue) -> FetchRow:
         """ 
-        Same as `fetchone` but if query returns `None` - will raise `TableIndexError` 
+        Same as `first` but if query returns `None` - will raise `TableIndexError` 
         
         Args:
             query (str): SQL query
@@ -188,7 +188,7 @@ class ConnectionManager:
         Returns:
             row (FetchRow): Single row
         """
-        if out := self.fetchone(query, *args):
+        if out := self.first(query, *args):
             return out
 
         raise TableIndexError("No rows exist for the provided query")
@@ -239,7 +239,7 @@ class ConnectionManager:
         Returns:
             scalar (Any | T): First column of the first row, or `default`
         """
-        out = self.fetchone(query, *args)
+        out = self.first(query, *args)
         value = out[0] if out is not None else None
 
         return default if value is None else value

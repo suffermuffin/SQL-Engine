@@ -273,10 +273,10 @@ class Select(Statement):
         return self
     
 
-    def fetchone(self) -> FetchRow | None:
+    def first(self) -> FetchRow | None:
         """ Fetch first row """
         query, args = self.build()
-        return self._connection.fetchone(query, *args)
+        return self._connection.first(query, *args)
         
 
     def fetchmany(self, size : int = 1) -> list[FetchRow]:
@@ -291,10 +291,10 @@ class Select(Statement):
         return self._connection.fetchall(query, *args)
 
 
-    def first(self) -> FetchRow:
-        """ Same as `fetchone` but if query returns `None` - will raise `TableIndexError` """
+    def fetchone(self) -> FetchRow:
+        """ Same as `first` but if query returns `None` - will raise `TableIndexError` """
         query, args = self.build()
-        return self._connection.first(query, *args)
+        return self._connection.fetchone(query, *args)
 
 
     def one(self) -> FetchRow:

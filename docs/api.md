@@ -910,12 +910,12 @@ def limit(n: int) -> Self
 
 Limit number of returned rows
 
-<a id="sqlengine._internal.statements.Select.fetchone"></a>
+<a id="sqlengine._internal.statements.Select.first"></a>
 
-#### fetchone
+#### first
 
 ```python
-def fetchone() -> FetchRow | None
+def first() -> FetchRow | None
 ```
 
 Fetch first row
@@ -940,15 +940,15 @@ def fetchall() -> list[FetchRow]
 
 Fetch all rows
 
-<a id="sqlengine._internal.statements.Select.first"></a>
+<a id="sqlengine._internal.statements.Select.fetchone"></a>
 
-#### first
+#### fetchone
 
 ```python
-def first() -> FetchRow
+def fetchone() -> FetchRow
 ```
 
-Same as `fetchone` but if query returns `None` - will raise `TableIndexError`
+Same as `first` but if query returns `None` - will raise `TableIndexError`
 
 <a id="sqlengine._internal.statements.Select.one"></a>
 
@@ -1120,12 +1120,12 @@ Can be used in transaction using `transaction()` manager.
 - `query` _str_ - SQL query to execute on SQLite3 DB
 - `args` _list[tuple[SqlValue, ...]]_ - Arguments to the execution
 
-<a id="sqlengine._internal.connection_manager.ConnectionManager.fetchone"></a>
+<a id="sqlengine._internal.connection_manager.ConnectionManager.first"></a>
 
-#### fetchone
+#### first
 
 ```python
-def fetchone(query: str, *args: SqlValue) -> FetchRow | None
+def first(query: str, *args: SqlValue) -> FetchRow | None
 ```
 
 Fetch first row based on `query`
@@ -1181,15 +1181,15 @@ Fetch all rows based on `query`
 
 - `rows` _list[FetchRow]_ - list of rows
 
-<a id="sqlengine._internal.connection_manager.ConnectionManager.first"></a>
+<a id="sqlengine._internal.connection_manager.ConnectionManager.fetchone"></a>
 
-#### first
+#### fetchone
 
 ```python
-def first(query: str, *args: SqlValue) -> FetchRow
+def fetchone(query: str, *args: SqlValue) -> FetchRow
 ```
 
-Same as `fetchone` but if query returns `None` - will raise `TableIndexError`
+Same as `first` but if query returns `None` - will raise `TableIndexError`
 
 **Arguments**:
 

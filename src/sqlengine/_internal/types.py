@@ -68,7 +68,7 @@ def register_type(cls : type[CustomType], type_name : str | None = None) -> None
     
     Args:
         cls (CustomType): Class that implements `from_sql(cls, sql : bytes) -> Self` and `
-            to_sql(self) -> str | int | float | str | bytes | None`
+            to_sql(self) -> int | float | str | bytes | None`
         type_name (str | None): Colname that would be linked to this type
     """
 

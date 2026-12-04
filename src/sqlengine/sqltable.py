@@ -372,7 +372,7 @@ class SqlTableMixin(metaclass=SqlTableMeta):
     
 
     @property
-    def select(self) -> Select:
+    def select(self) -> Select[Any, *tuple[Any, ...]]:
         """ 
         SELECT statement builder and fetcher
 

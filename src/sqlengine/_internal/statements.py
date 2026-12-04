@@ -222,7 +222,7 @@ class MutationalStatement(Statement, ABC):
         self._connection.execute(query, *args)
 
 
-class Select(Statement):
+class Select[T, *Ts](Statement):
 
     def __init__(self, connection : ConnectionManager, tableschema : Schema) -> None:
         super().__init__(connection, tableschema)
@@ -273,7 +273,7 @@ class Select(Statement):
         return self
     
     @property
-    def fetch(self) -> AnyFetch:
+    def fetch(self) -> Fetch[T, *Ts]:
         """
         Builds the query and wraps it into a `Fetch` that executes it:
         `first`, `one`, `sole`, `many`, `all`, `scalar`, `iter` and `itermany`.

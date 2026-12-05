@@ -10,42 +10,42 @@ if TYPE_CHECKING:
 
 def get_dunders(cls : "type[SqlTableMixinTyped]"):
 
-        attrs = {
-            k: v for k, v in cls.__dict__.items()
-            if not k.startswith("__") and not callable(v)
-        }
+    attrs = {
+        k: v for k, v in cls.__dict__.items()
+        if not k.startswith("__") and not callable(v)
+    }
 
-        tablename = cls.__tablename__ if \
-            hasattr(cls, "__tablename__") and cls.__tablename__ is not None\
-            else cls.__name__
+    tablename = cls.__tablename__ if \
+        hasattr(cls, "__tablename__") and cls.__tablename__ is not None\
+        else cls.__name__
 
-        columns  = []
-        colnames = []
-        types    = []
-        primary  = []
+    columns  = []
+    colnames = []
+    types    = []
+    primary  = []
 
-        for name, obj in attrs.items():
-            
-            if name.startswith("_") or name.endswith("_"):
-                continue
+    for name, obj in attrs.items():
+        
+        if name.startswith("_") or name.endswith("_"):
+            continue
 
-            if not isinstance(obj, Column):
-                raise ValueError
+        if not isinstance(obj, Column):
+            raise ValueError
 
-            columns.append(obj)
-            types.append(f"{obj.sql_type} NOT NULL" if not obj.nullable else obj.sql_type)
-            colnames.append(obj.name)
+        columns.append(obj)
+        types.append(f"{obj.sql_type} NOT NULL" if not obj.nullable else obj.sql_type)
+        colnames.append(obj.name)
 
-            if obj.primary:
-                primary.append(obj.name)
+        if obj.primary:
+            primary.append(obj.name)
 
-        return (
-            tablename,
-            tuple(columns),
-            tuple(colnames),
-            tuple(primary),
-            tuple(types),
-        )
+    return (
+        tablename,
+        tuple(columns),
+        tuple(colnames),
+        tuple(primary),
+        tuple(types),
+    )
 
 
 def register_custom_types(columns : Sequence[Column]):

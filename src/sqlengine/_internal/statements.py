@@ -3,7 +3,7 @@ from abc    import ABC, abstractmethod
 
 from . import sqlgen as sql
 from .connection_manager import ConnectionManager
-from .fetch import Fetch, AnyFetch
+from .fetch import Fetch
 
 from .types import SqlValue, Schema, FetchRow
 from ..exceptions import SqlEngineError
@@ -347,7 +347,7 @@ class Select[T, *Ts](Statement):
 
     def _resolve_columns(self) -> list[str]:
         return (
-            self._tableschema["columns"] 
+            list(self._tableschema["columns"])
             if len(self._columns) == 0 or "*" in self._columns 
             else self._columns
         )

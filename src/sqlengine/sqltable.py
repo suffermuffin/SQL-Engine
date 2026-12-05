@@ -427,9 +427,9 @@ class SqlTableMixin(metaclass=SqlTableMeta):
 
         return Schema({
             "tablename": self.__tablename__,
-            "columns"  : self.__columns__,
-            "types"    : self.__types__,
-            "primary"  : self.__primary__
+            "columns"  : tuple(self.__columns__),
+            "sqltypes" : tuple(self.__types_sql__),
+            "primary"  : tuple(self.__primary__)
         })
     
 

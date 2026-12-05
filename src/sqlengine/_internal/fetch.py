@@ -96,7 +96,7 @@ class Fetch[T, *Ts]:
             default (D): Value returned instead of `None`. Defaults to `None`
 
         Returns:
-            scalar (T | D): First column of the first row, or `default`
+            scalar (T | D): First column of the first row, `default` or `None`
         """
         row = self.first()
         value = row[0] if row is not None else None

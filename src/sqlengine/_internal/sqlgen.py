@@ -42,9 +42,9 @@ def format_list(items : Sequence | set, brackets : bool = True) -> str:
 
 def create_table(
         tablename: str,
-        columns  : list[str],
-        types    : list[str],
-        primary  : list[str]
+        columns  : Sequence[str],
+        types    : Sequence[str],
+        primary  : Sequence[str]
     ) -> str:
 
     columns_types = format_list([
@@ -74,12 +74,12 @@ def bulk_placeholder(n_values : int, n_rows : int) -> str:
     return format_list([place_holder]*n_rows, False)
 
 
-def insert(tablename : str, columns : list[str], values : str) -> str:
+def insert(tablename : str, columns : Sequence[str], values : str) -> str:
     """ Creates insert query """
     return f"INSERT INTO {tablename} {format_list(columns)} VALUES {values};"
 
 
-def insert_row(tablename : str, columns : list[str]) -> str:
+def insert_row(tablename : str, columns : Sequence[str]) -> str:
     """ Creates insert query for 1 row """
     n_values = len(columns)
     placeholder = values_placeholder(n_values)
@@ -119,7 +119,7 @@ def select(
     return query
 
 
-def upsert(tablename : str, columns : list[str], primary_key : list[str]) -> str:
+def upsert(tablename : str, columns : Sequence[str], primary_key : Sequence[str]) -> str:
     """
     Creates query to upsert (update or insert) row based on `primary_key`
 

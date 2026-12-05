@@ -2,7 +2,7 @@ import sqlite3
 import logging
 import os
 
-from typing import overload, Literal, Sequence, Callable
+from typing import overload, Literal, Sequence, Callable, Any
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -149,7 +149,7 @@ class ConnectionManager:
             conn.commit()
 
 
-    def execute(self, query : str, *args : SqlValue) -> None:
+    def execute(self, query : str, *args) -> None:
         """
         Shortcut to connect() -> execute() -> commit() for single operations. 
         Can be used in transaction using `transaction()` manager.
@@ -161,7 +161,7 @@ class ConnectionManager:
         return self._execute(query, args, method="execute")
     
     
-    def executemany(self, query : str, args : Sequence[SqlRow]) -> None:
+    def executemany(self, query : str, args : Sequence[Any]) -> None:
         """
         Shortcut to connect() -> executemany() -> commit() for single operations. 
         Can be used in transaction using `transaction()` manager.

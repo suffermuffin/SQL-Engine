@@ -25,9 +25,9 @@ type FetchRow   = tuple[Any, ...]
 
 class Schema(TypedDict):
     tablename : str
-    columns   : list[str]
-    types     : list[ColumnType]
-    primary   : list[str]
+    columns   : tuple[str, ...]
+    sqltypes  : tuple[str, ...]
+    primary   : tuple[str, ...]
 
 
 class Primary[T]:

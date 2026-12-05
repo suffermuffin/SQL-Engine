@@ -49,7 +49,7 @@ def get_table_schema(database : str, tablename : str, cursor : sqlite3.Cursor | 
     types   = [it[2] for it in column_types]
     primary = [it[1] for it in column_types if it[-1] > 0]
 
-    return Schema(tablename=tablename, columns=columns, types=types, primary=primary)
+    return Schema(tablename=tablename, columns=columns, sqltypes=types, primary=primary)
 
 
 def get_database_schemas(database : str) -> list[Schema]:
@@ -76,7 +76,7 @@ def table_from_schema(database : str, schema : Schema, **kwargs) -> SqlTableMixi
         {
             "__tablename__" : schema["tablename"],
             "__columns__"   : schema["columns"],
-            "__types__"     : schema["types"],
+            "__types__"     : schema["sqltypes"],
             "__primary__"   : schema["primary"],
         }
     )

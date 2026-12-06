@@ -1,15 +1,18 @@
 from typing import Sequence, Literal, Iterator, Self
 from abc    import ABC, abstractmethod
 
-from . import sqlgen as sql
-from .connection_manager import ConnectionManager
-from .fetch import Fetch
+from ...exceptions import SqlEngineError
 
-from .types import SqlValue, Schema, FetchRow
-from ..exceptions import SqlEngineError
+from ..base.statements import BasicStatement, BasicSelect
+
+from .. import sqlgen as sql
+from ..connection_manager import ConnectionManager
+from ..fetch import Fetch
+
+from ..types import SqlValue, Schema, FetchRow
 
 
-class Where[T : "Statement"]:
+class Where[T : "StatementBare"]:
     """ Where clause build helper """
     
     def __init__(self, statement : T):
@@ -137,28 +140,26 @@ class Where[T : "Statement"]:
 
     
     def __iter__(self):
-        if not isinstance(self._statement, Select):
+        if not isinstance(self._statement, SelectBare):
             raise SqlEngineError("Can iterate only over `Select` statements")
         return iter(self._statement)
     
 
     def _repr_html_(self) -> str | None:
-        if isinstance(self._statement, Select):
+        if isinstance(self._statement, SelectBare):
             return self._statement._repr_html_()
         return None
 
 
-class Statement(ABC):
+class StatementBare(BasicStatement, ABC):
     """
     Statement object that helps you build queries and execute them
     """
 
     def __init__(self, connection : ConnectionManager, tableschema : Schema) -> None:
-
-        self._tableschema = tableschema
-        self._connection  = connection
+        super().__init__(connection, tableschema)
+        
         self._where = Where(self)
-
         self._custom_query : str | None = None
         self._custom_args  : tuple[SqlValue, ...] = ()
     
@@ -214,7 +215,7 @@ class Statement(ABC):
         return query
     
 
-class MutationalStatement(Statement, ABC):
+class MutationalStatementBare(StatementBare, ABC):
     
     def execute(self) -> None:
         """ Execute built statement """
@@ -222,7 +223,7 @@ class MutationalStatement(Statement, ABC):
         self._connection.execute(query, *args)
 
 
-class Select[T, *Ts](Statement):
+class SelectBare[T, *Ts](StatementBare, BasicSelect):
 
     def __init__(self, connection : ConnectionManager, tableschema : Schema) -> None:
         super().__init__(connection, tableschema)
@@ -361,7 +362,7 @@ class Select[T, *Ts](Statement):
         return self.fetch._repr_html_()
     
 
-class Delete(MutationalStatement):
+class DeleteBare(MutationalStatementBare):
 
     def _build(self, where_clause : str, *args : SqlValue) -> tuple[str, tuple[SqlValue, ...]]:
         
@@ -376,7 +377,7 @@ class Delete(MutationalStatement):
         pass
     
 
-class Update(MutationalStatement):
+class UpdateBare(MutationalStatementBare):
 
     def __init__(self, connection : ConnectionManager, tableschema : Schema) -> None:
         super().__init__(connection, tableschema)

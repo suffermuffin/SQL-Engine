@@ -1,8 +1,8 @@
 from abc import ABC, abstractmethod
 
-from sqlengine._internal.connection_manager import ConnectionManager
-from sqlengine._internal.types import Schema
-from sqlengine._internal.fetch import Fetch
+from ..connection_manager import ConnectionManager
+from ..types import Schema
+from ..fetch import Fetch
 
 
 class BasicStatement(ABC):
@@ -17,10 +17,7 @@ class BasicStatement(ABC):
 
 
 
-class BasicSelect(BasicStatement, ABC):
-
-    def __init__(self, connection: ConnectionManager, tableschema: Schema) -> None:
-        super().__init__(connection, tableschema)
+class BasicSelect(BasicStatement):
 
     @property
     @abstractmethod

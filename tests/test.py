@@ -6,7 +6,7 @@ import logging
 import sys
 import warnings
 
-from sqlengine       import schema, SqlTableMixin, Primary
+from sqlengine       import schema, SqlTableMixinBare, Primary
 from sqlengine       import exceptions
 from sqlengine.utils import shared_connection
 
@@ -587,14 +587,14 @@ class TestSqlTable(unittest.TestCase):
         
         with self.subTest("Should raise TableDeclarationError error as of no primaries"):
             with self.assertRaises(exceptions.TableDeclarationError):
-                class EdgeCaseTable1(SqlTableMixin):
+                class EdgeCaseTable1(SqlTableMixinBare):
                     val : str
                     key : int
             
         
         with self.subTest("Should raise TableDeclarationError error as N is not declared in columns"):
             with self.assertRaises(exceptions.TableDeclarationError):
-                class EdgeCaseTable2(SqlTableMixin):
+                class EdgeCaseTable2(SqlTableMixinBare):
                     val : str
                     key : Primary[int]
 
@@ -603,7 +603,7 @@ class TestSqlTable(unittest.TestCase):
         
         with self.subTest("Should raise TableDeclarationError error as of double declaration of columns"):
             with self.assertRaises(exceptions.TableDeclarationError):
-                class EdgeCaseTable3(SqlTableMixin):
+                class EdgeCaseTable3(SqlTableMixinBare):
                     val : str
                     key : Primary[int]
 
@@ -613,7 +613,7 @@ class TestSqlTable(unittest.TestCase):
         
         with self.subTest("Should raise TableDeclarationError error as of double declaration of primaries"):
             with self.assertRaises(exceptions.TableDeclarationError):
-                class EdgeCaseTable4(SqlTableMixin):
+                class EdgeCaseTable4(SqlTableMixinBare):
                     val : str
                     key : Primary[int]
 
@@ -622,7 +622,7 @@ class TestSqlTable(unittest.TestCase):
         
         with self.subTest("Should raise type error as of wrong union"):
             with self.assertRaises(TypeError):
-                class EdgeCaseTable6(SqlTableMixin):
+                class EdgeCaseTable6(SqlTableMixinBare):
                     val : str | int
                     key : Primary[int]
 
@@ -630,7 +630,7 @@ class TestSqlTable(unittest.TestCase):
 
         
         with self.subTest("Should work, why not"):
-            class EdgeCaseTable7(SqlTableMixin):
+            class EdgeCaseTable7(SqlTableMixinBare):
                 val : str
                 key : Primary[int | None]
 
@@ -638,7 +638,7 @@ class TestSqlTable(unittest.TestCase):
 
         
         with self.subTest("Should work"):
-            class EdgeCaseTable5(SqlTableMixin):
+            class EdgeCaseTable5(SqlTableMixinBare):
                 
                 __columns__ = ["sql_col1", "sql_col2"]
                 __types__   = ["NVARCHAR(160)", float]
@@ -678,7 +678,7 @@ class TestSqlTable(unittest.TestCase):
                     return f"DateTime({self.time})"
 
 
-            class ReservationIndex(SqlTableMixin):
+            class ReservationIndex(SqlTableMixinBare):
 
                 user_id : Primary[int]
                 room_id : Primary[str]
@@ -703,7 +703,7 @@ class TestSqlTable(unittest.TestCase):
 
     def test_kwargs_insert(self):
 
-        class Homies(SqlTableMixin):
+        class Homies(SqlTableMixinBare):
 
             __columns__   = ["ID", "Name", "Age"]
             __types__     = [int, str | None, int | None]
@@ -815,7 +815,7 @@ class TestSqlTable(unittest.TestCase):
     
     def test_sql_types(self):
 
-        class SomeTable(SqlTableMixin):
+        class SomeTable(SqlTableMixinBare):
 
             user_id : Primary[int]
             room_id : None  | int

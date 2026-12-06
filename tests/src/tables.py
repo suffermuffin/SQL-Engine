@@ -1,4 +1,4 @@
-from sqlengine import SqlTableMixin, Schema, Primary
+from sqlengine import SqlTableMixinBare, Schema, Primary
 
 
 class Point:
@@ -23,7 +23,7 @@ class Point:
         return (self.x == value.x) and (self.y == value.y)
 
 
-class Employees(SqlTableMixin):
+class Employees(SqlTableMixinBare):
 
     __tablename__ = "MyDB"
 
@@ -34,7 +34,7 @@ class Employees(SqlTableMixin):
     position : str
 
 
-class Coordinates(SqlTableMixin):
+class Coordinates(SqlTableMixinBare):
 
     __primary__   = ["ID"]
 
@@ -48,9 +48,9 @@ class Coordinates(SqlTableMixin):
 
 coord_schema : Schema = {
     "tablename": "Coordinates",
-    "columns"  : ["ID", "name", "coords", "temp"],
-    "types"    : [int, str, Point, float],
-    "primary"  : ["ID"],
+    "columns"  : ("ID", "name", "coords", "temp"),
+    "sqltypes" : ("INTEGER", "TEXT", "POINT", "REAL"),
+    "primary"  : ("ID", ),
 }
 
 

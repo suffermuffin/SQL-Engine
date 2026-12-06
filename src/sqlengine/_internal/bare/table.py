@@ -6,23 +6,25 @@ from typing  import Sequence, Literal, Any
 from typing  import overload
 from pathlib import Path
 
-from .exceptions import TableIndexError
+from ...exceptions import TableIndexError
 
-from ._internal.metaclasses import SqlTableMeta
+from ..metaclasses import SqlTableMeta
 
-from ._internal import sqlgen as sql
-from ._internal.repr import to_html
+from .. import sqlgen as sql
+from ..repr import to_html
 
-from ._internal import ConnectionManager, Select, Update, Delete
-from ._internal.types import FetchRow, SqlRow, SqlValue, ColumnType
-from ._internal.types import Schema
-from ._internal.types import register_resolve_types
+from ..connection_manager import ConnectionManager
+from ..types import FetchRow, SqlRow, SqlValue, ColumnType
+from ..types import Schema
+from ..types import register_resolve_types
+
+from .statements import SelectBare, UpdateBare, DeleteBare
+
 
 logger = logging.getLogger("sqlengine")
-logger.setLevel(os.getenv("SQL_ENGINE_LOG_LEVEL", "WARNING").upper())
 
 
-class SqlTableMixin(metaclass=SqlTableMeta):
+class SqlTableMixinBare(metaclass=SqlTableMeta):
     """
     Lightweight wrapper for SQLite3 tables
     
@@ -344,7 +346,7 @@ class SqlTableMixin(metaclass=SqlTableMeta):
     
 
     @property
-    def update(self) -> Update:
+    def update(self) -> UpdateBare:
         """ 
         UPDATE statement builder and executor 
         
@@ -354,11 +356,11 @@ class SqlTableMixin(metaclass=SqlTableMeta):
         table.update.set("City", "Karaganda").where.eq("Country", "Czech Republic").then.execute()
         ```
         """
-        return Update(self.conn, self.schema)
+        return UpdateBare(self.conn, self.schema)
 
     
     @property
-    def delete(self) -> Delete:
+    def delete(self) -> DeleteBare:
         """ 
         DELETE statement builder and executor 
         
@@ -368,11 +370,11 @@ class SqlTableMixin(metaclass=SqlTableMeta):
         table.delete.where.eq("ID", 0).then.execute()
         ```
         """
-        return Delete(self.conn, self.schema)
+        return DeleteBare(self.conn, self.schema)
     
 
     @property
-    def select(self) -> Select[Any, *tuple[Any, ...]]:
+    def select(self) -> SelectBare[Any, *tuple[Any, ...]]:
         """ 
         SELECT statement builder and fetcher
 
@@ -382,7 +384,7 @@ class SqlTableMixin(metaclass=SqlTableMeta):
         table.select("Email").where.eq("SupportRepId", 3).then.aggregate("COUNT").fetch.scalar()
         ```
         """
-        return Select(self.conn, self.schema)
+        return SelectBare(self.conn, self.schema)
 
 
     @property

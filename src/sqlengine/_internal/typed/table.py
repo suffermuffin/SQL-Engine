@@ -1,12 +1,15 @@
-from sqlengine._internal.types import SqlValue
-from sqlengine._internal import sqlgen as sql
-from sqlengine._internal.base.table import BasicMixin
-from sqlengine._internal.base.statements import BasicStatement
-from sqlengine._internal.repr import to_html
+from ..types import SqlValue
+from ..base.table import BasicMixin
+from ..repr import to_html
 
 from .column import Column
-from .statement.select import SelectBuilder
 from ._routines import get_dunders, register_custom_types
+from .statements import (
+    SelectBuilder,
+    UpdateTyped,
+    DeleteTyped,
+)
+
 
 class SqlTableMixinTyped[T : SqlValue, *Ts](BasicMixin[T, *Ts]):
 
@@ -24,19 +27,21 @@ class SqlTableMixinTyped[T : SqlValue, *Ts](BasicMixin[T, *Ts]):
         cls.__detect_types__ = int(register_custom_types(cls.__columns__))
 
 
-
     @property
     def select(self):
-        return SelectBuilder[T, *Ts](self.schema, self._connection_manager)
+        return SelectBuilder[T, *Ts](self._connection_manager, self.schema)
+
 
     def _repr_html_(self) -> str | None:
         rows = self.select.fetch.many(16)
         return to_html(self.colnames, rows, 15)
 
-    @property
-    def delete(self) -> BasicStatement:
-        raise NotImplementedError
 
     @property
-    def update(self) -> BasicStatement:
-        raise NotImplementedError
+    def delete(self) -> DeleteTyped:
+        return DeleteTyped(self._connection_manager, self.schema)
+
+
+    @property
+    def update(self) -> UpdateTyped:
+        return UpdateTyped(self._connection_manager, self.schema)

@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+from abc import ABC, abstractmethod
 
-from ...types import SqlValue
+from ..types import SqlValue
 
 if TYPE_CHECKING:
-    from ..column import Column
+    from .column import Column
+
 
 def _quote(value):
     if isinstance(value, str):
@@ -13,9 +15,14 @@ def _quote(value):
     return value
 
 
-class Clause:
+class Clause(ABC):
+    @abstractmethod
     def _get_clause(self) -> str: ...
+    
+    @abstractmethod
     def _get_args(self) -> tuple[SqlValue, ...]: ...
+    
+    @abstractmethod
     def __repr__(self) -> str: ...
 
     def __and__(self, other : Clause):
@@ -24,8 +31,8 @@ class Clause:
     def __or__(self, other : Clause):
         return MultiClause(self, other, "OR")
 
-    def build(self):
-        return f"WHERE {self._get_clause()}", self._get_args()
+    def build(self) -> tuple[str, tuple[SqlValue, ...]]:
+        return f"{self._get_clause()}", self._get_args()
 
 
 class Compare(Clause):
@@ -118,4 +125,4 @@ class MultiClause(Clause):
 
 
     def build(self):
-        return f"WHERE {self._get_clause()}", self._get_args()
+        return f"{self._get_clause()}", self._get_args()

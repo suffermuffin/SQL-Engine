@@ -1,4 +1,4 @@
-from .statements import Select, Delete, Update
+from .bare import SelectBare, DeleteBare, UpdateBare
 from .connection_manager import ConnectionManager
 
-__all__ = ["Select", "Delete", "Update", "ConnectionManager"]
+__all__ = ["SelectBare", "DeleteBare", "UpdateBare", "ConnectionManager"]

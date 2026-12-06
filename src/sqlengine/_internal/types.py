@@ -53,7 +53,7 @@ _ADAPTERS_MAP : dict[type | UnionType, str] = {
 }
 
 
-def is_custom_type(type_: SqlType | UnionType) -> TypeGuard[type[CustomType]]:
+def is_custom_type(type_: type | UnionType) -> TypeGuard[type[CustomType]]:
     return (
         type_ not in (str, int, float, bytes, bool)
         and isinstance(type_, type)

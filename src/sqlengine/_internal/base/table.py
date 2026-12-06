@@ -1,17 +1,18 @@
 import logging
-import os
 import sqlite3
 import warnings
+
 from abc import ABC, abstractmethod
+from typing import overload
 
 from typing  import Sequence, Literal, Any
 from pathlib import Path
 
-from sqlengine._internal.types import Schema
-from sqlengine.exceptions import SqlEngineWarning
+from sqlengine.exceptions import SqlEngineWarning, OutsideTransactionError
+from ..types import Schema
 
-from sqlengine._internal.connection_manager import ConnectionManager
-from sqlengine._internal import sqlgen as sql
+from ..connection_manager import ConnectionManager
+from .. import sqlgen as sql
 
 from .statements import BasicSelect, BasicStatement
 
@@ -25,10 +26,13 @@ class BasicMixin[T, *Ts](ABC):
     __sqltypes__  : tuple[str, ...]
     __primary__   : tuple[str, ...]
     __detect_types__ : int = 0
- 
+
+
     def __init__(
             self, 
-            database: str | Path | Literal[":memory:"], 
+            database: str | Path | Literal[":memory:"],
+            *,
+            create : bool = True,
             **connection_params
         ) -> None:
 
@@ -37,6 +41,9 @@ class BasicMixin[T, *Ts](ABC):
             database, **self._merge_params(connection_params)
         )
 
+        if create and not self.database == ":memory:":
+            self.spawn()
+ 
     
     @classmethod
     def _merge_params(cls, params: dict) -> dict:
@@ -60,8 +67,39 @@ class BasicMixin[T, *Ts](ABC):
         return params
 
 
+    @abstractmethod
+    def _repr_html_(self) -> str | None: ...
+    
+
+    @property
+    @abstractmethod
+    def update(self) -> BasicStatement:
+        """ UPDATE statement builder and executor """
+
+
+    @property
+    @abstractmethod
+    def delete(self) -> BasicStatement:
+        """ DELETE statement builder and executor """
+    
+
+    @property
+    @abstractmethod
+    def select(self) -> BasicSelect:
+        """ SELECT statement builder and fetcher """
+    
+
     def spawn(self) -> None:
         """ Create table if not exists """
+
+        if not self.connection.in_transaction() \
+            and self.database == ":memory:":
+
+            raise OutsideTransactionError(
+                "Creating table in ':memory:' "
+                "database outside transaction "
+                "has no effect"
+            )
        
         query = sql.create_table(
             self.__tablename__, self.__colnames__, 
@@ -96,7 +134,7 @@ class BasicMixin[T, *Ts](ABC):
         columns.extend(sql.resolve_columns(kwargs.keys(), self.colnames))
         return columns
 
-    
+
     def insert(self, *args : *tuple[T, *Ts], **kwargs) -> None:
         """ 
         Insert single row
@@ -109,7 +147,7 @@ class BasicMixin[T, *Ts](ABC):
 
         ```python
         table = MyTable("mydb.db")
-        table.columns # -> ["ID", "Name", "Age"]
+        table.colnames # -> ["ID", "Name", "Age"]
         table.insert(0, "Daniel", 27)
         table.insert(ID=1, name="Boris", age=26)
         ```
@@ -255,24 +293,3 @@ class BasicMixin[T, *Ts](ABC):
         self._connection_manager.connection_params = value
     
     
-    @abstractmethod
-    def _repr_html_(self) -> str | None: ...
-    
-
-
-        
-    @property
-    @abstractmethod
-    def update(self) -> BasicStatement:
-        """ UPDATE statement builder and executor """
-
-    @property
-    @abstractmethod
-    def delete(self) -> BasicStatement:
-        """ DELETE statement builder and executor """
-    
-
-    @property
-    @abstractmethod
-    def select(self) -> BasicSelect:
-        """ SELECT statement builder and fetcher """

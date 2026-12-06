@@ -2,7 +2,7 @@ import os
 import sqlite3
 from typing import overload
 
-from .sqltable import SqlTableMixin
+from ._internal.bare import SqlTableMixinBare
 from ._internal.types import Schema
 
 
@@ -45,9 +45,9 @@ def get_table_schema(database : str, tablename : str, cursor : sqlite3.Cursor | 
     if not column_types:
         return None
 
-    columns = [it[1] for it in column_types]
-    types   = [it[2] for it in column_types]
-    primary = [it[1] for it in column_types if it[-1] > 0]
+    columns = tuple([it[1] for it in column_types])
+    types   = tuple([it[2] for it in column_types])
+    primary = tuple([it[1] for it in column_types if it[-1] > 0])
 
     return Schema(tablename=tablename, columns=columns, sqltypes=types, primary=primary)
 
@@ -67,12 +67,12 @@ def get_database_schemas(database : str) -> list[Schema]:
     return [sh for sh in schemas if sh]
 
 
-def table_from_schema(database : str, schema : Schema, **kwargs) -> SqlTableMixin:
+def table_from_schema(database : str, schema : Schema, **kwargs) -> SqlTableMixinBare:
     """ Dynamically builds class from provided schema """
     
     new_class = type(
         schema["tablename"],
-        (SqlTableMixin,),
+        (SqlTableMixinBare,),
         {
             "__tablename__" : schema["tablename"],
             "__columns__"   : schema["columns"],
@@ -84,11 +84,11 @@ def table_from_schema(database : str, schema : Schema, **kwargs) -> SqlTableMixi
 
 
 @overload
-def table_from_database(database : str, tablename : str, **kwargs) -> SqlTableMixin: ...
+def table_from_database(database : str, tablename : str, **kwargs) -> SqlTableMixinBare: ...
 @overload
-def table_from_database(database : str, tablename : None = None, **kwargs) -> list[SqlTableMixin]: ...
+def table_from_database(database : str, tablename : None = None, **kwargs) -> list[SqlTableMixinBare]: ...
 
-def table_from_database(database : str, tablename : str | None = None, **kwargs) -> list[SqlTableMixin] | SqlTableMixin:
+def table_from_database(database : str, tablename : str | None = None, **kwargs) -> list[SqlTableMixinBare] | SqlTableMixinBare:
     """ Dynamically builds table class(es) from provided database """
     
     schemas = get_database_schemas(database)

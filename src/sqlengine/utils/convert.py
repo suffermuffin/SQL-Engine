@@ -1,18 +1,18 @@
 import csv
 from typing import Generator
 
-from ..sqltable import SqlTableMixin
-from .._internal.statements import Where, Select
+from .._internal.bare import SqlTableMixinBare
+from .._internal.bare.statements import Where, SelectBare as Select
 from .._internal.types import SqlValue
 from ..exceptions import OutsideTransactionError, SqlEngineError
 
 
-def _get_select(builder : Select | Where[Select] | SqlTableMixin) -> Select:
+def _get_select(builder : Select | Where[Select] | SqlTableMixinBare) -> Select:
     
     match builder:
         case Where():
             return builder.then
-        case SqlTableMixin():
+        case SqlTableMixinBare():
             return builder.select
         case Select():
             return builder
@@ -21,7 +21,7 @@ def _get_select(builder : Select | Where[Select] | SqlTableMixin) -> Select:
 
 
 def to_csv(
-        builder : Select | Where[Select] | SqlTableMixin, 
+        builder : Select | Where[Select] | SqlTableMixinBare, 
         filename : str, 
         stream_batch_size : int | None = None
     ) -> None:
@@ -57,7 +57,7 @@ def to_csv(
             writer.writerows(rows)
 
 
-def to_dicts(builder : Select | Where[Select] | SqlTableMixin) -> list[dict[str, SqlValue]]:
+def to_dicts(builder : Select | Where[Select] | SqlTableMixinBare) -> list[dict[str, SqlValue]]:
     """ 
     Converts query or whole table to pandas friendly format
 
@@ -88,7 +88,7 @@ def to_dicts(builder : Select | Where[Select] | SqlTableMixin) -> list[dict[str,
 
 
 def to_dicts_stream(
-        builder : Select | Where[Select] | SqlTableMixin, 
+        builder : Select | Where[Select] | SqlTableMixinBare, 
         batch_size : int
     ) -> Generator[list[dict[str, SqlValue]], None, None]:
     """

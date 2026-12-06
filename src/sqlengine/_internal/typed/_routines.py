@@ -1,6 +1,6 @@
 from typing import TYPE_CHECKING, Sequence
 
-from sqlengine._internal.types import register_type, is_custom_type, REGISTRY_MAP
+from ..types import register_type, is_custom_type, REGISTRY_MAP
 
 from .column import Column
 

@@ -3,9 +3,29 @@ from __future__ import annotations
 from typing import Sequence, overload, Literal, Any, Never
 from typing_extensions import deprecated
 
-from ..types import SqlValue, pytype_to_sqltype
+from ..types import SqlValue, SqlType, is_custom_type
 from .. import sqlgen as sql
-from .statement.clause import Check, Compare, Predicated
+
+from .clause import Check, Compare, Predicated
+
+_TYPES_MAP : dict[type, str] = {
+    int     : "INTEGER",
+    float   : "REAL",
+    str     : "TEXT",
+    bytes   : "BLOB",
+    bool    : "BOOLEAN"
+}
+
+
+def pytype_to_sqltype(type_ : type) -> str:
+    if type_ in _TYPES_MAP:
+        return _TYPES_MAP[type_]
+
+    if is_custom_type(type_):
+        return type_.__name__.upper()
+
+    else:
+        raise TypeError(f"{type_.__name__} is unexpected type for `Column`")
 
 
 class Column[CT: SqlValue]:
@@ -38,7 +58,7 @@ class Column[CT: SqlValue]:
         self.nullable = nullable
         self._name    = None
         self.owner    = None
-        self.sql_type = pytype_to_sqltype(self._type).removesuffix("NOT NULL").strip()
+        self.sql_type = pytype_to_sqltype(self._type)
 
     @property
     def name(self) -> str:
@@ -54,13 +74,14 @@ class Column[CT: SqlValue]:
         self.owner = owner
     
     @overload
-    def __eq__(self, other: CT | None) -> Compare | Check: ...
+    def __eq__(self, other: None) ->  Check: ... 
+    @overload
+    def __eq__(self, other: CT) -> Compare: ...
     @overload
     @deprecated("Comparing a column with a value of the wrong type")
     def __eq__(self, other: object) -> Never: ...
 
     def __eq__(self, other : CT | None): # type: ignore[override]
-        
         if other is None:
             return Check(self, "IS NULL")
         

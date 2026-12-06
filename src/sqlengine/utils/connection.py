@@ -5,7 +5,7 @@ import sqlite3
 from pathlib import Path
 from contextlib import contextmanager
 
-from ..sqltable   import SqlTableMixin
+from .._internal.bare import SqlTableMixinBare
 from .._internal  import ConnectionManager
 from ..exceptions import NestedTransactionError
 
@@ -15,7 +15,7 @@ logger.setLevel(os.getenv("SQL_ENGINE_LOG_LEVEL", "WARNING").upper())
 
 
 @contextmanager
-def shared_connection(*args : SqlTableMixin, autocommit : bool = True, **connection_params):
+def shared_connection(*args : SqlTableMixinBare, autocommit : bool = True, **connection_params):
     """
     Creates shared connection across one or more databases for multiple tables by
     manipulating their transaction attributes

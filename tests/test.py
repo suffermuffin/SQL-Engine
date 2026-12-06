@@ -6,8 +6,8 @@ import logging
 import sys
 import warnings
 
-from sqlengine       import schema, SqlTableMixinBare, Primary
-from sqlengine       import exceptions
+from sqlengine import exceptions, schema
+from sqlengine.baretable import SqlTableMixinBare, Primary
 from sqlengine.utils import shared_connection
 
 from src.utils  import format_logging, download_file, CHINOOK_URL

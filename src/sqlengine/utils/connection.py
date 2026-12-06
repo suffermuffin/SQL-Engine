@@ -48,7 +48,7 @@ def shared_connection(*args : SqlTableMixinBare, autocommit : bool = True, **con
     database_map : dict[str | Path, list[ConnectionManager]] = {}
     
     for db in unique_databases:
-        database_map[db] = [table.conn for table in args if table.database == db]
+        database_map[db] = [table.connection for table in args if table.database == db]
 
     connections : list[sqlite3.Connection] = []
 
@@ -85,7 +85,7 @@ def shared_connection(*args : SqlTableMixinBare, autocommit : bool = True, **con
     finally:
         
         for table in args:
-            con_man = table.conn
+            con_man = table.connection
             con_man._is_managed_transaction = False
             con_man._trans_cursor.close()
             delattr(con_man, "_trans_cursor")

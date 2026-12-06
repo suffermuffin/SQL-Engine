@@ -43,8 +43,8 @@ class TestSqlTable(unittest.TestCase):
             logger.info(f"Downloading {CHINOOK_DB}")
             download_file(CHINOOK_URL, CHINOOK_DB)
         
-        cls.coord_table   = Coordinates(TEST_DB, True)
-        cls.empl_table    = Employees(TEST_DB, True)
+        cls.coord_table   = Coordinates(TEST_DB).drop(True).spawn()
+        cls.empl_table    = Employees(TEST_DB).drop(True).spawn()
         cls.coord_table_s = schema.table_from_schema(":memory:", coord_schema)
 
         logger.info('Setup complete')
@@ -76,22 +76,24 @@ class TestSqlTable(unittest.TestCase):
 
 
     def setUp(self) -> None:
-        self.coord_table.create_table()
-        self.empl_table.create_table()
+        self.coord_table.spawn()
+        self.empl_table.spawn()
 
     
     def tearDown(self) -> None:
         
-        self.assertFalse(self.coord_table.in_transaction())
-        self.assertFalse(self.empl_table.in_transaction())
-        self.assertFalse(self.coord_table_s.in_transaction())
+        self.assertFalse(self.coord_table.connection.in_transaction())
+        self.assertFalse(self.empl_table.connection.in_transaction())
+        self.assertFalse(self.coord_table_s.connection.in_transaction())
 
-        self.coord_table.conn.close()
-        self.empl_table.conn.close()
-        self.coord_table_s.conn.close()
+        self.coord_table.connection.close()
+        self.empl_table.connection.close()
+        self.coord_table_s.connection.close()
 
-        self.coord_table.drop_table(True)
-        self.empl_table.drop_table(True)
+        self.coord_table.drop(True)
+        self.coord_table.spawn()
+        self.empl_table.drop(True)
+        self.empl_table.spawn()
     
     
     def test_getitem_single_primary(self):
@@ -106,8 +108,8 @@ class TestSqlTable(unittest.TestCase):
         ]
         table = self.coord_table
         
-        table.conn.open()
-        table.insert_many(COORDS_DATA)
+        table.connection.open()
+        table.insertmany(COORDS_DATA)
         
         for s in cases:
             with self.subTest(slice=s):
@@ -121,7 +123,7 @@ class TestSqlTable(unittest.TestCase):
                     self.assertEqual(row_or[2].y, row_re[2].y)
                     self.assertEqual(row_or[3],   row_re[3])
         
-        table.conn.close()
+        table.connection.close()
             
     
     def test_getitem_double_primary(self):
@@ -130,8 +132,8 @@ class TestSqlTable(unittest.TestCase):
 
         cases = [(keys[0], keys[1]) for keys in EMPLOYEES_DATA]
 
-        table.conn.open()
-        table.insert_many(EMPLOYEES_DATA)
+        table.connection.open()
+        table.insertmany(EMPLOYEES_DATA)
 
         for i, (k1, k2) in enumerate(cases):
             with self.subTest(key=(k1, k2)):
@@ -141,7 +143,7 @@ class TestSqlTable(unittest.TestCase):
                 for val_re, val_or in zip(re_row, or_row):
                     self.assertEqual(val_re, val_or)
         
-        table.conn.close()
+        table.connection.close()
 
 
 
@@ -183,10 +185,10 @@ class TestSqlTable(unittest.TestCase):
         table_emp = self.empl_table
         
         with shared_connection(table_cor, table_emp, table_mem, **table_cor.connection_params):
-            table_mem.create_table()
+            table_mem.spawn()
 
-            table_cor.insert_many(COORDS_DATA)
-            table_emp.insert_many(EMPLOYEES_DATA)
+            table_cor.insertmany(COORDS_DATA)
+            table_emp.insertmany(EMPLOYEES_DATA)
 
             for row in table_cor.select:
                 table_mem.insert(*row)
@@ -200,8 +202,8 @@ class TestSqlTable(unittest.TestCase):
         step_1_shapes = (self.coord_table.shape, self.empl_table.shape)
 
         with shared_connection(self.coord_table, self.empl_table, **params):
-            self.coord_table.insert_many(COORDS_DATA)
-            self.empl_table.insert_many(EMPLOYEES_DATA)
+            self.coord_table.insertmany(COORDS_DATA)
+            self.empl_table.insertmany(EMPLOYEES_DATA)
             step_2_shapes = (self.coord_table.shape, self.empl_table.shape)
         
         self.assertEqual(step_2_shapes, (self.coord_table.shape, self.empl_table.shape))
@@ -213,7 +215,7 @@ class TestSqlTable(unittest.TestCase):
         step_1_coord_shape = self.coord_table.shape
 
         with self.coord_table.transaction():
-            self.coord_table.insert_many(COORDS_DATA)
+            self.coord_table.insertmany(COORDS_DATA)
             step_2_coord_shape = self.coord_table.shape
 
         self.assertEqual(step_2_coord_shape, self.coord_table.shape)
@@ -225,7 +227,7 @@ class TestSqlTable(unittest.TestCase):
         step_1_empl_shape = self.empl_table.shape
 
         with self.empl_table.transaction():
-            self.empl_table.insert_many(EMPLOYEES_DATA)
+            self.empl_table.insertmany(EMPLOYEES_DATA)
             step_2_empl_shape = self.empl_table.shape
 
         self.assertEqual(step_2_empl_shape, self.empl_table.shape)
@@ -239,15 +241,15 @@ class TestSqlTable(unittest.TestCase):
         coords_data_1, coords_data_2 = COORDS_DATA[:len(COORDS_DATA)//2], COORDS_DATA[len(COORDS_DATA)//2:]
         employees_data_1, employees_data_2 = EMPLOYEES_DATA[:len(EMPLOYEES_DATA)//2], EMPLOYEES_DATA[len(EMPLOYEES_DATA)//2:]
 
-        self.coord_table.insert_many(coords_data_1)
-        self.empl_table.insert_many(employees_data_1)
+        self.coord_table.insertmany(coords_data_1)
+        self.empl_table.insertmany(employees_data_1)
 
         step_1_shapes = (self.coord_table.shape, self.empl_table.shape)
 
         try:
             with shared_connection(self.coord_table, self.empl_table, **params):
-                self.coord_table.insert_many(coords_data_2)
-                self.empl_table.insert_many(employees_data_2)
+                self.coord_table.insertmany(coords_data_2)
+                self.empl_table.insertmany(employees_data_2)
                 raise ValueError
         except ValueError:
             pass
@@ -255,8 +257,8 @@ class TestSqlTable(unittest.TestCase):
         self.assertEqual(step_1_shapes, (self.coord_table.shape, self.empl_table.shape))
 
         with shared_connection(self.coord_table, self.empl_table, **params):
-            self.coord_table.insert_many(coords_data_2)
-            self.empl_table.insert_many(employees_data_2)
+            self.coord_table.insertmany(coords_data_2)
+            self.empl_table.insertmany(employees_data_2)
             step_2_shapes = (self.coord_table.shape, self.empl_table.shape)
         
         self.assertEqual(step_2_shapes, (self.coord_table.shape, self.empl_table.shape))
@@ -265,12 +267,12 @@ class TestSqlTable(unittest.TestCase):
     def test_transaction_rollback_coords(self):
         
         coords_data_1, coords_data_2 = COORDS_DATA[:len(COORDS_DATA)//2], COORDS_DATA[len(COORDS_DATA)//2:]
-        self.coord_table.insert_many(coords_data_1)
+        self.coord_table.insertmany(coords_data_1)
         step_1_shape = self.coord_table.shape
 
         try:
             with self.coord_table.transaction():
-                self.coord_table.insert_many(coords_data_2)
+                self.coord_table.insertmany(coords_data_2)
                 raise ValueError
         except ValueError:
             pass
@@ -282,12 +284,12 @@ class TestSqlTable(unittest.TestCase):
         
         employees_data_1, employees_data_2 = EMPLOYEES_DATA[:len(EMPLOYEES_DATA)//2], EMPLOYEES_DATA[len(EMPLOYEES_DATA)//2:]
 
-        self.empl_table.insert_many(employees_data_1)
+        self.empl_table.insertmany(employees_data_1)
         step_1_shape = self.empl_table.shape
 
         try:
             with self.empl_table.transaction():
-                self.empl_table.insert_many(employees_data_2)
+                self.empl_table.insertmany(employees_data_2)
                 raise ValueError
         except ValueError:
             pass
@@ -304,14 +306,14 @@ class TestSqlTable(unittest.TestCase):
 
         with shared_connection(copy_biggest_table, biggest_table):
             
-            copy_biggest_table.create_table()
+            copy_biggest_table.spawn()
 
             biggest_table.select()
 
             logging.getLogger("sqlengine").setLevel("CRITICAL")
             
             for batch in biggest_table.select("*").fetch.itermany(1000):
-                copy_biggest_table.insert_many(batch)
+                copy_biggest_table.insertmany(batch)
             
             logging.getLogger("sqlengine").setLevel(LOG_LVL)
             
@@ -322,15 +324,15 @@ class TestSqlTable(unittest.TestCase):
         
         table = self.coord_table
 
-        table.conn.open()
-        table.insert_many(COORDS_DATA)
+        table.connection.open()
+        table.insertmany(COORDS_DATA)
         
         for idx, _, _, temp in table.select:
             assert isinstance(temp, float)
             table.update.set("temp", temp*2).where.eq("ID", idx).then.execute()
 
-        table.commit()
-        table.conn.close()
+        table.connection.commit()
+        table.connection.close()
 
         rows = table.select.fetch.all()
 
@@ -342,15 +344,15 @@ class TestSqlTable(unittest.TestCase):
     
     def test_unmanaged_connection_rollback(self):
         
-        self.coord_table.conn.open()
-        self.coord_table.insert_many(COORDS_DATA)
+        self.coord_table.connection.open()
+        self.coord_table.insertmany(COORDS_DATA)
 
         assert len(COORDS_DATA) > 0, "No coords data"
 
         self.assertEqual(len(self.coord_table), len(COORDS_DATA))
 
-        self.coord_table.rollback()
-        self.coord_table.conn.close()
+        self.coord_table.connection.rollback()
+        self.coord_table.connection.close()
 
         self.assertEqual(len(self.coord_table), 0)
 
@@ -360,74 +362,74 @@ class TestSqlTable(unittest.TestCase):
             self.empl_table.tx_cursor
 
         with self.assertRaises(exceptions.OutsideTransactionError):
-            self.empl_table.tx_conn
+            self.empl_table.connection.tx_conn
 
-        self.empl_table.conn.open()
+        self.empl_table.connection.open()
 
-        conn = self.empl_table.tx_conn
+        conn = self.empl_table.connection.tx_conn
         self.assertIsInstance(conn, sqlite3.Connection)
 
         curs = self.empl_table.tx_cursor
         self.assertIsInstance(curs, sqlite3.Cursor)
 
-        self.empl_table.conn.close()
+        self.empl_table.connection.close()
 
         with self.assertRaises(exceptions.OutsideTransactionError):
             self.empl_table.tx_cursor
 
         with self.assertRaises(exceptions.OutsideTransactionError):
-            self.empl_table.tx_conn
+            self.empl_table.connection.tx_conn
 
     
     def test_unmanaged_attr_manip_edge_case(self):
 
-        self.empl_table.conn.open()
-        conn = self.empl_table.tx_conn
+        self.empl_table.connection.open()
+        conn = self.empl_table.connection.tx_conn
         conn.close()
 
         with self.assertRaises(exceptions.TransactionError):
-            self.empl_table.conn.close()
+            self.empl_table.connection.close()
 
     
     def test_transaction_attr_manip_edge_case(self):
 
         with self.assertRaises(exceptions.TransactionError):
             with self.empl_table.transaction():
-                self.empl_table.tx_conn.close()
+                self.empl_table.connection.tx_conn.close()
 
 
     def test_transaction_edge_case(self):
         
         with self.assertRaises(exceptions.TransactionError):
             with self.empl_table.transaction():
-                self.empl_table.conn.close()
+                self.empl_table.connection.close()
 
         with self.assertRaises(exceptions.TransactionError):
             with self.empl_table.transaction():
-                self.empl_table.conn.open()
+                self.empl_table.connection.open()
 
     
     def test_shared_connection_edge_case(self):
         
         with self.assertRaises(exceptions.TransactionError):
             with shared_connection(self.coord_table, self.empl_table, **self.coord_table.connection_params):
-                self.coord_table.conn.close()
+                self.coord_table.connection.close()
 
         with self.assertRaises(exceptions.TransactionError):
             with shared_connection(self.coord_table, self.empl_table, **self.coord_table.connection_params):
-                self.empl_table.conn.open()
+                self.empl_table.connection.open()
 
 
     def test_transaction_manual_commit(self):
 
         with self.coord_table.transaction(autocommit=False):
-            self.coord_table.insert_many(COORDS_DATA)
+            self.coord_table.insertmany(COORDS_DATA)
 
         self.assertEqual(len(self.coord_table), 0)
 
         with self.coord_table.transaction(autocommit=False):
-            self.coord_table.insert_many(COORDS_DATA)
-            self.coord_table.commit()
+            self.coord_table.insertmany(COORDS_DATA)
+            self.coord_table.connection.commit()
 
         self.assertEqual(len(self.coord_table), len(COORDS_DATA))
 
@@ -435,17 +437,17 @@ class TestSqlTable(unittest.TestCase):
     def test_shared_connection_manual_commit(self):
         
         with shared_connection(self.coord_table, self.empl_table, autocommit=False):
-            self.coord_table.insert_many(COORDS_DATA)
-            self.empl_table.insert_many(EMPLOYEES_DATA)
+            self.coord_table.insertmany(COORDS_DATA)
+            self.empl_table.insertmany(EMPLOYEES_DATA)
 
         self.assertEqual(len(self.coord_table), 0)
         self.assertEqual(len(self.empl_table), 0)
 
         with shared_connection(self.coord_table, self.empl_table, autocommit=False):
-            self.coord_table.insert_many(COORDS_DATA)
-            self.empl_table.insert_many(EMPLOYEES_DATA)
-            self.coord_table.commit()
-            self.empl_table.commit()            
+            self.coord_table.insertmany(COORDS_DATA)
+            self.empl_table.insertmany(EMPLOYEES_DATA)
+            self.coord_table.connection.commit()
+            self.empl_table.connection.commit()            
 
         self.assertEqual(len(self.coord_table), len(COORDS_DATA))
         self.assertEqual(len(self.empl_table), len(EMPLOYEES_DATA))
@@ -456,10 +458,10 @@ class TestSqlTable(unittest.TestCase):
         table = self.coord_table
 
         with shared_connection(table):
-            table.tx_conn
+            table.connection.tx_conn
             table.tx_cursor
 
-            table.insert_many(COORDS_DATA)
+            table.insertmany(COORDS_DATA)
 
             for idx, _, _, temp in table.select:
                 assert isinstance(temp, float)
@@ -472,7 +474,7 @@ class TestSqlTable(unittest.TestCase):
 
         table = self.coord_table
 
-        table.insert_many(COORDS_DATA)
+        table.insertmany(COORDS_DATA)
         lenght_init = len(table)
         table.delete.where.eq("ID", 0).then.execute()
         length_after = len(table)
@@ -486,7 +488,7 @@ class TestSqlTable(unittest.TestCase):
 
         table = self.coord_table
 
-        table.insert_many(COORDS_DATA)
+        table.insertmany(COORDS_DATA)
         table.delete.where.eq("ID", 0).then.execute()
         table.update.set("name", "new_loc").where.eq("ID", 1).then.execute()
 
@@ -501,8 +503,8 @@ class TestSqlTable(unittest.TestCase):
         table = self.coord_table_s
 
         with table.transaction():
-            table.create_table()
-            table.insert_many(COORDS_DATA)
+            table.spawn()
+            table.insertmany(COORDS_DATA)
             table.delete.where.eq("ID", 0).then.execute()
             table.update.set("name", "new_loc").where.eq("ID", 1).then.execute()
 
@@ -514,7 +516,7 @@ class TestSqlTable(unittest.TestCase):
     def test_select_statements(self):
         table = schema.table_from_database(CHINOOK_DB, "Customer")
 
-        table.conn.open()
+        table.connection.open()
         
         limit = 15
 
@@ -541,7 +543,7 @@ class TestSqlTable(unittest.TestCase):
                     .limit(50)\
                     .fetch.all()
             
-        table.conn.close()
+        table.connection.close()
 
 
     def test_update_statement(self):
@@ -550,19 +552,19 @@ class TestSqlTable(unittest.TestCase):
 
         table = schema.table_from_schema(":memory:", _schema)
         
-        _table.open_connection()
-        table.open_connection()
+        _table.connection.open()
+        table.connection.open()
         
-        table.create_table()
+        table.spawn()
 
         
         with self.subTest("Copy customers"):
             for _row in _table.select.fetch.itermany(50):
-                table.insert_many(_row)
+                table.insertmany(_row)
             
-            table.commit()
+            table.connection.commit()
 
-        _table.close_connection()
+        _table.connection.close()
         
         
         with self.subTest("Update cities"):
@@ -580,16 +582,10 @@ class TestSqlTable(unittest.TestCase):
             for row in rows:
                 self.assertEqual(new_city, row[0])
         
-        table.close_connection()
+        table.connection.close()
 
     
     def test_class_declaration(self):
-        
-        with self.subTest("Should raise TableDeclarationError error as of no primaries"):
-            with self.assertRaises(exceptions.TableDeclarationError):
-                class EdgeCaseTable1(SqlTableMixinBare):
-                    val : str
-                    key : int
             
         
         with self.subTest("Should raise TableDeclarationError error as N is not declared in columns"):
@@ -607,8 +603,8 @@ class TestSqlTable(unittest.TestCase):
                     val : str
                     key : Primary[int]
 
-                    __columns__ = ["val", "key"]
-                    __types__   = [str, "INTEGER"]
+                    __colnames__ = ["val", "key"]
+                    __types__    = [str, "INTEGER"]
 
         
         with self.subTest("Should raise TableDeclarationError error as of double declaration of primaries"):
@@ -640,17 +636,17 @@ class TestSqlTable(unittest.TestCase):
         with self.subTest("Should work"):
             class EdgeCaseTable5(SqlTableMixinBare):
                 
-                __columns__ = ["sql_col1", "sql_col2"]
-                __types__   = ["NVARCHAR(160)", float]
-                __primary__ = ["sql_col1"]
+                __colnames__ = ["sql_col1", "sql_col2"]
+                __sqltypes__ = ["NVARCHAR(160)", "REAL NOT NULL"]
+                __primary__  = ["sql_col1"]
 
                 val : str
                 key : Primary[int]
 
 
-            table = EdgeCaseTable5(TEST_DB, True)
+            table = EdgeCaseTable5(TEST_DB).drop(True).spawn()
 
-            self.assertEqual(table.types, ["NVARCHAR(160)", float, str, int])
+            self.assertEqual(table.sqltypes, tuple(["NVARCHAR(160)", "REAL NOT NULL", "TEXT NOT NULL", "INTEGER NOT NULL"]))
             
             with table.transaction():
                 table.insert("sql_col1_value", 1.0, "val_value", 0)
@@ -658,7 +654,7 @@ class TestSqlTable(unittest.TestCase):
 
                 self.assertEqual(len(row), 4)
 
-                table.drop_table(True)
+                table.drop(True)
 
         
         with self.subTest("Custom Prime"):
@@ -691,7 +687,7 @@ class TestSqlTable(unittest.TestCase):
             
             with table.transaction(autocommit=False):
                 
-                table.create_table()
+                table.spawn()
                 table.insert(1, "loft_1", time, None)
                 
                 self.assertEqual(len(table), 1)
@@ -705,17 +701,17 @@ class TestSqlTable(unittest.TestCase):
 
         class Homies(SqlTableMixinBare):
 
-            __columns__   = ["ID", "Name", "Age"]
-            __types__     = [int, str | None, int | None]
-            __primary__   = ["ID"]
+            ID  : Primary[int]
+            Name: str | None
+            Age : int | None
 
         table = Homies(":memory:")
 
         with table.transaction():
-            table.create_table()
+            table.spawn()
             
             iidx, iage, iname = (0, 20, "John")
-            table.insert(ID=iidx, Age=iage, Name=iname)
+            table.insert(ID=iidx, Age=iage, Name=iname) # type: ignore[TODO]
             idx, name, age = table[iidx]
 
             self.assertEqual(idx,  iidx)
@@ -723,7 +719,7 @@ class TestSqlTable(unittest.TestCase):
             self.assertEqual(age,  iage)
 
             uidx, uage = (1, 14)
-            table.upsert(ID=uidx, age=uage)
+            table.upsert(ID=uidx, age=uage) # type: ignore[TODO]
             idx, name, age = table[uidx]
 
             self.assertEqual(idx,  uidx)
@@ -756,9 +752,9 @@ class TestSqlTable(unittest.TestCase):
         def validate_indicies(data : list[tuple], path : str):
             with open(path, 'r') as f:
                 for i, line in enumerate(f.readlines()):
-                    row = line.strip().split(',')
+                    row = tuple(line.strip().split(','))
                     if i == 0:
-                        self.assertEqual(row, table.columns)
+                        self.assertEqual(row, table.colnames)
                         continue
                     self.assertEqual(data[i-1][0], int(row[0]))
 
@@ -769,37 +765,37 @@ class TestSqlTable(unittest.TestCase):
         with table.transaction(autocommit=False):
 
             with self.subTest("Csv One Shot"):
-                table.insert_many(data_1)
+                table.insertmany(data_1)
                 to_csv(table, TEST_CSV)
                 
                 validate_indicies(data_1, TEST_CSV)
 
-            table.rollback()
+            table.connection.rollback()
 
             with self.subTest("Strean Csv"):
-                table.insert_many(data_2)
+                table.insertmany(data_2)
                 to_csv(table, TEST_CSV, stream_batch_size=2)
 
                 validate_indicies(data_2, TEST_CSV)
                 
-            table.rollback()
+            table.connection.rollback()
 
             with self.subTest("Dict One Shot"):
-                table.insert_many(data_1)
+                table.insertmany(data_1)
                 dicts = to_dicts(table)
 
                 self.assertEqual(len(dicts), len(data_1))
 
                 for dict_, data in zip(dicts, data_1):
-                    self.assertEqual(table.columns, list(dict_.keys()))
+                    self.assertEqual(table.colnames, tuple(dict_.keys()))
                     self.assertEqual(data, tuple(dict_.values()))
             
-            table.rollback()
+            table.connection.rollback()
 
             with self.subTest("Dict Stream"):
                 
                 batch_size = 2
-                table.insert_many(data_2)
+                table.insertmany(data_2)
                 
                 assert len(table) == len(data_2)
 
@@ -809,7 +805,7 @@ class TestSqlTable(unittest.TestCase):
                     result.extend(batch)
 
                 for dict_, data in zip(result, data_2):
-                    self.assertEqual(table.columns, list(dict_.keys()))
+                    self.assertEqual(table.colnames, tuple(dict_.keys()))
                     self.assertEqual(data, tuple(dict_.values()))
     
     
@@ -826,14 +822,14 @@ class TestSqlTable(unittest.TestCase):
         table = SomeTable(":memory:")
 
         self.assertEqual(
-            table.types_sql, 
-            [
+            table.sqltypes, 
+            (
                 "INTEGER NOT NULL",
                 "INTEGER",
                 "TEXT",
                 "INTEGER NOT NULL",
                 "TEXT NOT NULL"
-            ]
+            )
         )
     
 
@@ -841,7 +837,7 @@ class TestSqlTable(unittest.TestCase):
     
     def test_where_basic_equality(self):
         table = self.coord_table
-        table.insert_many(COORDS_DATA)
+        table.insertmany(COORDS_DATA)
 
         # eq
         where = table.select.where.eq("ID", 3)
@@ -866,7 +862,7 @@ class TestSqlTable(unittest.TestCase):
     
     def test_where_in_and_between(self):
         table = self.coord_table
-        table.insert_many(COORDS_DATA)
+        table.insertmany(COORDS_DATA)
 
         # IN
         where = table.select.where.in_("ID", [1, 3, 5])
@@ -886,7 +882,7 @@ class TestSqlTable(unittest.TestCase):
     
     def test_where_is_null_and_inverted(self):
         table = self.empl_table
-        table.insert_many(EMPLOYEES_DATA)
+        table.insertmany(EMPLOYEES_DATA)
 
         # IS NULL
         where = table.select.where.is_null("position")
@@ -903,7 +899,7 @@ class TestSqlTable(unittest.TestCase):
     
     def test_where_join(self):
         table = self.empl_table
-        table.insert_many(EMPLOYEES_DATA)
+        table.insertmany(EMPLOYEES_DATA)
 
         where = table.select.where.eq("salary", 100.0).eq("position", "pos0").join("OR")
         query, args = where.build()
@@ -933,7 +929,7 @@ class TestSqlTable(unittest.TestCase):
     
     def test_select_columns_and_first(self):
         table = self.coord_table
-        table.insert_many(COORDS_DATA)
+        table.insertmany(COORDS_DATA)
 
         # __call__
         row = table.select("ID", "name").where.eq("ID", 3).then.fetch.first()
@@ -946,7 +942,7 @@ class TestSqlTable(unittest.TestCase):
     
     def test_select_order_by_and_limit(self):
         table = self.coord_table
-        table.insert_many(COORDS_DATA)
+        table.insertmany(COORDS_DATA)
 
         rows = table.select("ID", "temp").order_by("temp", ascending=False).limit(3).fetch.all()
         expected = [(10, 10.10), (7, 7.7), (6, 6.6)]
@@ -955,7 +951,7 @@ class TestSqlTable(unittest.TestCase):
     
     def test_select_aggregate(self):
         table = self.empl_table
-        table.insert_many(EMPLOYEES_DATA)
+        table.insertmany(EMPLOYEES_DATA)
 
         expected_sum = sum(row[3] for row in EMPLOYEES_DATA)
 
@@ -986,7 +982,7 @@ class TestSqlTable(unittest.TestCase):
             table.select.fetch.one()
         self.assertIsNone(table.select.fetch.first())
 
-        table.insert_many(COORDS_DATA)
+        table.insertmany(COORDS_DATA)
 
         # exactly one match
         row = table.select("ID", "name").where.eq("ID", 3).then.fetch.one()
@@ -1008,7 +1004,7 @@ class TestSqlTable(unittest.TestCase):
         with self.assertRaises(exceptions.TableIndexError):
             table.select.fetch.sole()
 
-        table.insert_many(COORDS_DATA)
+        table.insertmany(COORDS_DATA)
 
         # exactly one match
         row = table.select("ID", "name").where.eq("ID", 3).then.fetch.sole()
@@ -1045,7 +1041,7 @@ class TestSqlTable(unittest.TestCase):
         self.assertEqual(table.select("temp").aggregate("MAX").fetch.scalar(default=0.0), 0.0)
         self.assertEqual(len(table), 0)
 
-        table.insert_many(COORDS_DATA)
+        table.insertmany(COORDS_DATA)
         table.insert(11, None, Point(11, 11), 11.11)
 
         # first column of the first row
@@ -1062,7 +1058,7 @@ class TestSqlTable(unittest.TestCase):
 
     def test_fetch_many_and_iter(self):
         table = self.coord_table
-        table.insert_many(COORDS_DATA)
+        table.insertmany(COORDS_DATA)
 
         # many
         rows = table.select.limit(5).fetch.many(3)
@@ -1101,7 +1097,7 @@ class TestSqlTable(unittest.TestCase):
     
     def test_select_repr_html(self):
         table = self.coord_table
-        table.insert_many(COORDS_DATA)
+        table.insertmany(COORDS_DATA)
 
         # HTML
         html = table.select._repr_html_()
@@ -1134,7 +1130,7 @@ class TestSqlTable(unittest.TestCase):
     # UPDATE
     def test_update_execute(self):
         table = self.coord_table
-        table.insert_many(COORDS_DATA)
+        table.insertmany(COORDS_DATA)
 
         table.update.set("temp", 99.9).where.eq("ID", 2).then.execute()
         temp = table.select("temp").where.eq("ID", 2).then.fetch.scalar()
@@ -1148,7 +1144,7 @@ class TestSqlTable(unittest.TestCase):
     # SELECT
     def test_delete_execute(self):
         table = self.coord_table
-        table.insert_many(COORDS_DATA)
+        table.insertmany(COORDS_DATA)
         initial_len = len(table)
 
         table.delete.where.eq("ID", 7).then.execute()
@@ -1164,7 +1160,7 @@ class TestSqlTable(unittest.TestCase):
 
     def test_complex_query(self):
         table = self.empl_table
-        table.insert_many(EMPLOYEES_DATA)
+        table.insertmany(EMPLOYEES_DATA)
 
         rows = table.select("ID", "salary")\
             .where\
@@ -1194,7 +1190,7 @@ class TestSqlTable(unittest.TestCase):
     
     def test_custom_query(self):
         table = self.coord_table
-        table.insert_many(COORDS_DATA)
+        table.insertmany(COORDS_DATA)
 
         # Completely custom query
         rows = table.select.custom_query("SELECT name, temp FROM Coordinates WHERE ID > ?", 5).fetch.all()

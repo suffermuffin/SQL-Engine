@@ -74,10 +74,10 @@ def table_from_schema(database : str, schema : Schema, **kwargs) -> SqlTableMixi
         schema["tablename"],
         (SqlTableMixinBare,),
         {
-            "__tablename__" : schema["tablename"],
-            "__columns__"   : schema["columns"],
-            "__types__"     : schema["sqltypes"],
-            "__primary__"   : schema["primary"],
+            "__tablename__": schema["tablename"],
+            "__colnames__" : schema["columns"],
+            "__sqltypes__" : schema["sqltypes"],
+            "__primary__"  : schema["primary"],
         }
     )
     return new_class(database, **kwargs)

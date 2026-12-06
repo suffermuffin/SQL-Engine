@@ -4,6 +4,7 @@ from abc    import ABC, abstractmethod
 from sqlengine._tables.base.statements import BasicStatement
 from sqlengine._common.connection import ConnectionManager
 from sqlengine._common.types import SqlValue, Schema
+from sqlengine.exceptions import SqlEngineError
 
 from ..clause import Where
 
@@ -70,6 +71,14 @@ class StatementBare(BasicStatement, ABC):
     def __str__(self) -> str:
         query, _ = self.build()
         return query
+
+
+    def _repr_html_(self):
+        return None
+
+
+    def __iter__(self):
+        raise SqlEngineError("Can iterate only over `Select` statements")
     
 
 class MutationalStatementBare(StatementBare, ABC):

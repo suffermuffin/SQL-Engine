@@ -3,16 +3,15 @@ import sqlite3
 import warnings
 
 from abc import ABC, abstractmethod
-from typing import overload
 
-from typing  import Sequence, Literal, Any
+from typing  import Sequence, Literal, Any, Self
 from pathlib import Path
 
 from sqlengine.exceptions import SqlEngineWarning, OutsideTransactionError
-from ..._common.types import Schema
+from sqlengine._common.types import Schema
 
-from ..._common.connection import ConnectionManager
-from ..._common import sqlgen as sql
+from sqlengine._common import ConnectionManager, to_html
+from sqlengine._common import sqlgen as sql
 
 from .statements import BasicSelect, BasicStatement
 
@@ -43,7 +42,7 @@ class BasicMixin[T, *Ts](ABC):
 
         if create and not self.database == ":memory:":
             self.spawn()
- 
+
     
     @classmethod
     def _merge_params(cls, params: dict) -> dict:
@@ -67,8 +66,9 @@ class BasicMixin[T, *Ts](ABC):
         return params
 
 
-    @abstractmethod
-    def _repr_html_(self) -> str | None: ...
+    def _repr_html_(self) -> str | None: 
+        rows = self.select.fetch.many(15)
+        return to_html(self.colnames, rows, 16)
     
 
     @property
@@ -89,7 +89,7 @@ class BasicMixin[T, *Ts](ABC):
         """ SELECT statement builder and fetcher """
     
 
-    def spawn(self) -> None:
+    def spawn(self) -> Self:
         """ Create table if not exists """
 
         if not self.connection.in_transaction() \
@@ -107,15 +107,17 @@ class BasicMixin[T, *Ts](ABC):
         )
 
         self._connection_manager.execute(query)
+        return self
 
 
-    def drop(self, confirm : bool = False) -> None:
+    def drop(self, confirm : bool = False) -> Self:
         """ Drops table if it exists """
         
         if not confirm:
             raise ValueError("To drop table you have to pass `confirm=True`")
         
         self._connection_manager.execute(sql.drop_table(self.tablename))
+        return self
     
 
     def transaction(self, autocommit : bool = True):
@@ -127,6 +129,10 @@ class BasicMixin[T, *Ts](ABC):
         """
         
         return self._connection_manager.transaction(autocommit)
+
+
+    def in_transaction(self):
+        return self.connection.in_transaction()
 
 
     def _insert_columns(self, *args, **kwargs) -> list[str]:

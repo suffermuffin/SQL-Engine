@@ -1,30 +1,22 @@
 import logging
-import os
-import sqlite3
 
-from typing  import Sequence, Literal, Any
+from typing  import Any
 from typing  import overload
-from pathlib import Path
 
 from sqlengine.exceptions import TableIndexError
 
-from sqlengine._common import sqlgen as sql
-from sqlengine._common.repr import to_html
+from sqlengine._common.types import FetchRow, SqlValue
 
-from sqlengine._common.connection import ConnectionManager
-from sqlengine._common.types import FetchRow, SqlRow, SqlValue, ColumnType
-from sqlengine._common.types import Schema
-from sqlengine._common.types import register_resolve_types
-
-from .metaclass import SqlTableMeta
+from ._routines import get_dunders, validate_attributes, register_types
 
 from .statements import SelectBare, UpdateBare, DeleteBare
+from ..base import BasicMixin
 
 
 logger = logging.getLogger("sqlengine")
 
 
-class SqlTableMixinBare(metaclass=SqlTableMeta):
+class SqlTableMixinBare(BasicMixin):
     """
     Lightweight wrapper for SQLite3 tables
     
@@ -57,199 +49,23 @@ class SqlTableMixinBare(metaclass=SqlTableMeta):
     ```
     """
 
-    __tablename__ : str
-    __columns__   : list[str]
-    __types__     : list[ColumnType]
-    __primary__   : list[str]
+    def __init_subclass__(cls) -> None:
+        dunders = get_dunders(cls)
 
-    def __init__(
-            self, 
-            database: str | Path | Literal[":memory:"], 
-            force_drop : bool = False, 
-            create : bool = True, 
-            **connection_params
-        ) -> None:
+        cls.__tablename__ = dunders[0]
+        cls.__colnames__  = dunders[1]
+        cls.__primary__   = dunders[2]
+        cls.__sqltypes__  = dunders[3]
 
-        self.database = database
+        decl_types = dunders[4]
 
-        resolved_types, connection_params = register_resolve_types(
-            self.__types__, **connection_params
-        )
+        validate_attributes(cls)
 
-        self._connection_manager = ConnectionManager(database, **connection_params)
-        self.__types_sql__       = resolved_types
-
-        self._write_db(force_drop, create)
-
-
-    def _write_db(self, force_drop : bool, create : bool) -> None:
-
-        if self.database == ":memory:":
-            logger.debug(f"{self.tablename}: Using in-memory database")
-            return
-        
-        if not os.path.exists(self.database):
-            logger.debug(f'{self.tablename}: {self.database} does not exist. Creating...')
-            parent_dir = str(self.database).removesuffix(os.path.basename(self.database))
-            if parent_dir: 
-                os.makedirs(parent_dir, exist_ok=True)
-
-        elif force_drop is True:
-            self.drop_table(confirm=True)
-
-        if create:
-            self.create_table()
-
-    
-    def create_table(self) -> None:
-        """ Create table if not exists """
-       
-        query = sql.create_table(
-            self.tablename, self.columns, 
-            self.types_sql, self.primary
-        )
-
-        self._connection_manager.execute(query)
-
-
-    def drop_table(self, confirm : bool = False) -> None:
-        """ Drops table if it exists. """
-        
-        if not confirm:
-            raise ValueError("To drop table you have to pass `confirm=True`")
-        
-        self._connection_manager.execute(sql.drop_table(self.tablename))
-    
-
-    def transaction(self, autocommit : bool = True):
-        """ 
-        Creates context manager to use class methods in transaction
-
-        Args:
-            autocommit (bool): If `True`, will commit changes at the end of transaction
-        
-        Example:
-            
-        ```python
-        with table.transaction():
-            for idx, age in table.select("ID", "Age"):
-                table.update("Age", age + 1).where.eq("ID", idx).then.execute()
-        ```
-        """
-        
-        return self._connection_manager.transaction(autocommit)
-
-    
-    def insert(self, *args, **kwargs) -> None:
-        """ 
-        Insert single row
-
-        Args:
-            *args (SqlValue): Arguments in order of declared __columns__
-            **kwargs (SqlValue): Column to value mapping
-
-        Example:
-
-        ```python
-        table = MyTable("mydb.db")
-        table.columns # -> ["ID", "Name", "Age"]
-        table.insert(0, "Daniel", 27)
-        table.insert(ID=1, name="Boris", age=26)
-        ```
-        """
-        columns = self.columns[:len(args)]
-        columns.extend(sql.resolve_columns(kwargs.keys(), self.columns))
-        query = sql.insert_row(self.tablename, columns)
-        self._connection_manager.execute(query, *args, *kwargs.values())
-
-    
-    def upsert(self, *args, **kwargs) -> None:
-        """ 
-        Upsert (update or insert) single row, resolving conflicts
-        via the declared `primary` key
-        
-        Args:
-            **args (SqlValue): Arguments in order of declared __columns__
-            **kwargs (SqlValue): Column to value mapping
-
-        Example:
-
-        ```python
-        table = MyTable("mydb.db")
-        table.columns # -> ["ID", "Name", "Age"]
-        table.upsert(0, "Daniel", 27)
-        table.upsert(ID=0, age=21)
-        ```
-        """
-        columns = self.columns[:len(args)]
-        columns.extend(sql.resolve_columns(kwargs.keys(), self.columns))
-        query = sql.upsert(self.tablename, columns, self.primary)
-        self._connection_manager.execute(query, *args, *kwargs.values())
-
-    
-    def insert_many(self, rows: Sequence[SqlRow]) -> None:
-        """
-        Bulk insert multiple rows
-        
-        Args:
-            rows (list[SqlRow]): List of tuples, each tuple contains 
-                values for one row in the order of __columns__
-        """
-        query = sql.insert_row(self.tablename, self.columns)
-        return self._connection_manager.executemany(query, rows)
-
-
-    def head(self, n : int = 5) -> list[SqlRow]:
-        """ Returns first `n` rows unordered """
-        return self.select.limit(n).fetch.all()
-    
-
-    def in_transaction(self) -> bool:
-        """ Returns True if instance is in transaction """
-        return self._connection_manager.in_transaction()
-    
-    
-    def open_connection(self) -> None:
-        """ Opens unmanaged transaction """
-        return self._connection_manager.open()
-
-
-    def close_connection(self) -> None:
-        """ Closes unmanaged transaction """
-        return self._connection_manager.close()
-
-
-    def commit(self) -> None:
-        """ Commit current transaction """
-        return self._connection_manager.commit()
-
-
-    def rollback(self) -> None:
-        """ Rollback current transaction """
-        return self._connection_manager.rollback()
-
-
-    def __repr__(self) -> str:
-        return (
-            f"{self.__class__.__name__}("
-            f"database={self.database}, "
-            f"tablename={self.tablename}, "
-            f"columns={sql.format_list(self.columns)}, "
-            f"types={sql.format_list(self.types)}, "
-            f"primary={sql.format_list(self.primary)})"
-        )
+        cls.__detect_types__ = int(register_types(decl_types))
     
 
     def __str__(self) -> str:
         return f"{self.__class__.__name__}(database={self.database}, tablename={self.tablename})"
-    
-
-    def _repr_html_(self) -> str | None:
-
-        if self.database == ":memory:":
-            return None
-        
-        return to_html(self.columns, self.head(11), 10)
     
 
     def __len__(self) -> int:
@@ -265,6 +81,10 @@ class SqlTableMixinBare(metaclass=SqlTableMeta):
             self, key : tuple[SqlValue, ...] | SqlValue | slice
         ) -> FetchRow | list[FetchRow]:
         """ Get row by primary key """
+
+        if len(self.primary) < 1:
+            raise TableIndexError("Can't get item on bare tables without primary keys")
+
 
         if len(self.primary) > 1 and not (isinstance(key, tuple) and len(key) == len(self.primary)):
             raise TableIndexError(
@@ -356,7 +176,7 @@ class SqlTableMixinBare(metaclass=SqlTableMeta):
         table.update.set("City", "Karaganda").where.eq("Country", "Czech Republic").then.execute()
         ```
         """
-        return UpdateBare(self.conn, self.schema)
+        return UpdateBare(self.connection, self.schema)
 
     
     @property
@@ -370,7 +190,7 @@ class SqlTableMixinBare(metaclass=SqlTableMeta):
         table.delete.where.eq("ID", 0).then.execute()
         ```
         """
-        return DeleteBare(self.conn, self.schema)
+        return DeleteBare(self.connection, self.schema)
     
 
     @property
@@ -384,81 +204,5 @@ class SqlTableMixinBare(metaclass=SqlTableMeta):
         table.select("Email").where.eq("SupportRepId", 3).then.aggregate("COUNT").fetch.scalar()
         ```
         """
-        return SelectBare(self.conn, self.schema)
-
-
-    @property
-    def columns(self) -> list[str]:
-        """ List of table column names """
-        return self.__columns__
-
+        return SelectBare(self.connection, self.schema)
     
-    @property
-    def types(self) -> list[ColumnType]:
-        """ List of table column dtypes as declared"""
-        return self.__types__
-    
-    
-    @property
-    def types_sql(self) -> list[str]:
-        """ List of table column dtypes converted to SQL native and registered types """
-        return self.__types_sql__
-
-    
-    @property
-    def primary(self) -> list[str]:
-        """ List of table column primary keys """
-        return self.__primary__
-
-    
-    @property
-    def tablename(self) -> str:
-        """ Name of the table """
-        return self.__tablename__
-    
-
-    @property
-    def shape(self) -> tuple[int, int]:
-        """ Table shape (n_cols, n_rows) """
-        return (len(self.columns), len(self))
-    
-    
-    @property
-    def schema(self) -> Schema:
-        """ Table schema """
-
-        return Schema({
-            "tablename": self.__tablename__,
-            "columns"  : tuple(self.__columns__),
-            "sqltypes" : tuple(self.__types_sql__),
-            "primary"  : tuple(self.__primary__)
-        })
-    
-
-    @property
-    def conn(self) -> ConnectionManager:
-        """ Access connection manager instance """
-        return self._connection_manager
-    
-
-    @property
-    def tx_conn(self) -> sqlite3.Connection:
-        """ Access connection while in transaction """
-        return self._connection_manager.tx_conn
-
-
-    @property
-    def tx_cursor(self) -> sqlite3.Cursor:
-        """ Access cursor while in transaction """
-        return self._connection_manager.tx_cursor
-    
-
-    @property
-    def connection_params(self) -> dict[str, Any]:
-        """ Connection parameters used in connection creation """
-        return self._connection_manager.connection_params
-
-    
-    @connection_params.setter
-    def connection_params(self, value : dict[str, Any]) -> None:
-        self._connection_manager.connection_params = value

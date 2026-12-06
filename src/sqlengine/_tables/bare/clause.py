@@ -3,11 +3,9 @@ from typing import Self, Sequence
 
 from sqlengine._common.types import SqlValue
 from sqlengine._common import sqlgen as sql
-from sqlengine.exceptions import SqlEngineError
 
 if TYPE_CHECKING:
     from .statements.statement import StatementBare
-    from .statements.select import SelectBare
 
 
 class Where[T : "StatementBare"]:
@@ -138,12 +136,8 @@ class Where[T : "StatementBare"]:
 
     
     def __iter__(self):
-        if not isinstance(self._statement, SelectBare):
-            raise SqlEngineError("Can iterate only over `Select` statements")
         return iter(self._statement)
     
 
     def _repr_html_(self) -> str | None:
-        if isinstance(self._statement, SelectBare):
-            return self._statement._repr_html_()
-        return None
+        return self._statement._repr_html_()

@@ -1,6 +1,6 @@
 from typing import TYPE_CHECKING, Sequence
 
-from ..types import register_type, is_custom_type, REGISTRY_MAP
+from ..._common.types import register_type, is_custom_type, REGISTRY_MAP
 
 from .column import Column
 

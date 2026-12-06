@@ -1,9 +1,9 @@
 from typing import Self
 
-from ... import sqlgen as sql
-from ...connection_manager import ConnectionManager
+from ...._common import sqlgen as sql
+from ...._common.connection import ConnectionManager
 from ..clause import Compare, Check
-from ...types import Schema, SqlValue
+from ...._common.types import Schema, SqlValue
 from ....exceptions import SqlEngineError
 
 from .statement import MutationalStatementTyped

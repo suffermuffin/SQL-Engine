@@ -2,8 +2,8 @@ import os
 import sqlite3
 from typing import overload
 
-from ._internal.bare import SqlTableMixinBare
-from ._internal.types import Schema
+from ._tables.bare import SqlTableMixinBare
+from ._common.types import Schema
 
 
 def get_database_tablenames(database : str, cursor : sqlite3.Cursor | None = None) -> list[str]:

@@ -2,10 +2,11 @@ import sqlite3
 
 from typing import Any, Iterator, cast, overload
 
-from .connection_manager import ConnectionManager
+from sqlengine.exceptions import TableIndexError, OutsideTransactionError
+
+from .connection import ConnectionManager
 from .types import SqlValue
 from .repr  import to_html
-from ..exceptions import TableIndexError, OutsideTransactionError
 
 
 class Fetch[T, *Ts]:

@@ -5,8 +5,8 @@ import sqlite3
 from pathlib import Path
 from contextlib import contextmanager
 
-from .._internal.bare import SqlTableMixinBare
-from .._internal  import ConnectionManager
+from .._tables.bare import SqlTableMixinBare
+from .._common  import ConnectionManager
 from ..exceptions import NestedTransactionError
 
 

@@ -1,8 +1,7 @@
-from ._internal import sqlgen
-from ._internal import ConnectionManager
-from ._internal.types import Schema, Primary, register_type
-from ._internal.bare import SqlTableMixinBare
-from ._internal.typed import SqlTableMixinTyped, Column
+from ._common import sqlgen, ConnectionManager
+from ._common.types import Schema, Primary, register_type
+from ._tables.bare import SqlTableMixinBare
+from ._tables.typed import SqlTableMixinTyped, Column
 
 __author__  = "suffermuffin"
 

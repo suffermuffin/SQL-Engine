@@ -1,4 +1,4 @@
-from ... import sqlgen as sql
+from ...._common import sqlgen as sql
 from ....exceptions import SqlEngineError
 
 from .statement import MutationalStatementTyped

@@ -1,9 +1,10 @@
 import csv
 from typing import Generator
 
-from .._internal.bare import SqlTableMixinBare
-from .._internal.bare.statements import Where, SelectBare as Select
-from .._internal.types import SqlValue
+from .._tables.bare import SqlTableMixinBare
+from .._tables.bare.statements import SelectBare as Select
+from .._tables.bare.clause import Where
+from .._common.types import SqlValue
 from ..exceptions import OutsideTransactionError, SqlEngineError
 
 

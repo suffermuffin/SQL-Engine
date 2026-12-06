@@ -1,8 +1,6 @@
 from html import escape
 from typing import Sequence
 
-
-
 def to_html(
         columns : Sequence[str], 
         repr_rows : Sequence[Sequence[object]], 

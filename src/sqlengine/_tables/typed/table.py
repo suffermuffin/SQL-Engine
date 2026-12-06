@@ -1,6 +1,6 @@
-from ..types import SqlValue
+from ..._common.types import SqlValue
 from ..base.table import BasicMixin
-from ..repr import to_html
+from ..._common.repr import to_html
 
 from .column import Column
 from ._routines import get_dunders, register_custom_types

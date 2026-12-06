@@ -1,7 +1,7 @@
 from typing import get_origin, get_args
 
-from ..exceptions import TableDeclarationError
-from .types import Primary
+from sqlengine.exceptions import TableDeclarationError
+from sqlengine._common.types import Primary
 
 class SqlTableMeta(type):
 

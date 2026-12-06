@@ -1,8 +1,8 @@
 from abc import ABC, abstractmethod
 
-from ..connection_manager import ConnectionManager
-from ..types import Schema
-from ..fetch import Fetch
+from ..._common.connection import ConnectionManager
+from ..._common.types import Schema
+from ..._common.fetch import Fetch
 
 
 class BasicStatement(ABC):
@@ -11,7 +11,6 @@ class BasicStatement(ABC):
     """
 
     def __init__(self, connection : ConnectionManager, tableschema : Schema) -> None:
-
         self._tableschema = tableschema
         self._connection  = connection
 

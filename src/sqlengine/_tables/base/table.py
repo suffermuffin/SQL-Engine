@@ -9,10 +9,10 @@ from typing  import Sequence, Literal, Any
 from pathlib import Path
 
 from sqlengine.exceptions import SqlEngineWarning, OutsideTransactionError
-from ..types import Schema
+from ..._common.types import Schema
 
-from ..connection_manager import ConnectionManager
-from .. import sqlgen as sql
+from ..._common.connection import ConnectionManager
+from ..._common import sqlgen as sql
 
 from .statements import BasicSelect, BasicStatement
 

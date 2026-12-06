@@ -1,15 +1,15 @@
 from typing import Self, Any, overload
 
-from ...bare.statements import SelectBare
-from ...types import Schema, SqlValue
-from ...connection_manager import ConnectionManager
-from ...fetch import Fetch
-from ... import sqlgen as sql
+from sqlengine._common.types import Schema, SqlValue
+from sqlengine._common.connection import ConnectionManager
+from sqlengine._common.fetch import Fetch
+from sqlengine._common import sqlgen as sql
 
+from .statement import StatementTyped
 from ..column import Column
 from ..clause import Clause
-from .statement import StatementTyped
 from ...base.statements import BasicSelect
+from ...bare.statements import SelectBare
 
 
 class SelectTyped[T, *Ts](StatementTyped, BasicSelect):

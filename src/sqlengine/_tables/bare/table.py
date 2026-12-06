@@ -6,17 +6,17 @@ from typing  import Sequence, Literal, Any
 from typing  import overload
 from pathlib import Path
 
-from ...exceptions import TableIndexError
+from sqlengine.exceptions import TableIndexError
 
-from ..metaclasses import SqlTableMeta
+from sqlengine._common import sqlgen as sql
+from sqlengine._common.repr import to_html
 
-from .. import sqlgen as sql
-from ..repr import to_html
+from sqlengine._common.connection import ConnectionManager
+from sqlengine._common.types import FetchRow, SqlRow, SqlValue, ColumnType
+from sqlengine._common.types import Schema
+from sqlengine._common.types import register_resolve_types
 
-from ..connection_manager import ConnectionManager
-from ..types import FetchRow, SqlRow, SqlValue, ColumnType
-from ..types import Schema
-from ..types import register_resolve_types
+from .metaclass import SqlTableMeta
 
 from .statements import SelectBare, UpdateBare, DeleteBare
 

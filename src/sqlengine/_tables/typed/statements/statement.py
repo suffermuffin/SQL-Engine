@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 
-from ...connection_manager import ConnectionManager
-from ...types import Schema, SqlValue
+from ...._common.connection import ConnectionManager
+from ...._common.types import Schema, SqlValue
 
 from ...base.statements import BasicStatement
 from ..clause import Clause

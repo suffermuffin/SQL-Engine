@@ -29,6 +29,12 @@ class StatementTyped(BasicStatement, ABC):
 
 
     @property
+    def selected_colnames(self) -> tuple[str, ...] | None:
+        return tuple(col.name for col in self._columns) or None
+
+
+
+    @property
     def sel_colnames(self) -> str:
         if len(self._columns) < 1:
             return "*"

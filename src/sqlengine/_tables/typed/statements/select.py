@@ -18,6 +18,8 @@ class SelectTyped[T, *Ts](StatementTyped, BasicSelect):
     def __init__(self, connection: ConnectionManager, tableschema: Schema, *columns : Column) -> None:
         super().__init__(connection, tableschema)
         self._columns = columns
+        self._order : dict[Column, bool] = {}
+        self._limit : int | None = None
 
 
     def __call__(self, *columns : Column) -> Self:
@@ -25,13 +27,47 @@ class SelectTyped[T, *Ts](StatementTyped, BasicSelect):
         return self
 
 
+    def order_by(self, column : Column, ascending : bool = True) -> Self:
+        self._order[column] = ascending
+        return self
+
+
+    def limit(self, limit : int) -> Self:
+        self._limit = limit
+        return self
+
+
+    def _build_query(self) -> tuple[str, tuple[SqlValue, ...]]:
+        later_args = []
+        clause, args = self._build_clause()
+        tablename = self._tableschema["tablename"]
+
+        limit = None
+        order = None
+
+        if self._limit is not None:
+            limit = "?"
+            later_args.append(self._limit)
+
+        if len(self._order) > 0:
+            order = ", ".join(
+                [
+                    f"{col.name} {'ASC' if is_asc else 'DESC'}"
+                    for col, is_asc in self._order.items()
+                ]
+            )
+        query = sql.select(
+            tablename, self.sel_colnames, clause,
+            order_by=order,
+            limit=limit
+        )
+
+        return query, (*args, *later_args)
+        
+
     @property
     def fetch(self):
-        
-        tablename = self._tableschema["tablename"]
-        clause, args = self._build_clause()
-        query = sql.select(tablename, self.sel_colnames, clause)
-
+        query, args = self._build_query()
         return Fetch[T, *Ts](query, *args, connection_manager=self._connection)
 
 
@@ -39,22 +75,31 @@ class SelectTyped[T, *Ts](StatementTyped, BasicSelect):
 class SelectBuilder[T, *Ts](SelectTyped):
 
 
+    @property
+    def _typed_select(self) -> SelectTyped[T, *Ts]:
+        return SelectTyped[T, *Ts](self._connection, self._tableschema)
+    
+
     def where(self, clause: Clause) -> SelectTyped[T, *Ts]:
-        return SelectTyped[T, *Ts](self._connection, self._tableschema).where(clause)
+        return self._typed_select.where(clause)
 
 
     @overload
     def __call__[A : SqlValue](self, c1: Column[A], /) -> SelectTyped[A]: ...
+    
     @overload
     def __call__[A : SqlValue, B : SqlValue](
         self, c1: Column[A], c2: Column[B], /
     ) -> SelectTyped[A, B]: ...
+    
     @overload
     def __call__[A : SqlValue, B : SqlValue, C : SqlValue](
         self, c1: Column[A], c2: Column[B], c3: Column[C], /
     ) -> SelectTyped[A, B, C]: ...
+    
     @overload
     def __call__(self, *cols: Column[Any]) -> SelectTyped[T, *Ts]: ...
+    
     @overload
     def __call__(self, *cols: str) -> SelectBare[Any, tuple[Any, ...]]: ...
 
@@ -69,5 +114,4 @@ class SelectBuilder[T, *Ts](SelectTyped):
         if all(isinstance(c, str) for c in cols):
             return SelectBare(self._connection, self._tableschema)(*cols)
         
-        else:
-            raise TypeError
+        raise TypeError(f"Unexpected column types sequence: {[type(c) for c in cols]}")

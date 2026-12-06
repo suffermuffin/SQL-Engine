@@ -60,7 +60,8 @@ class SelectBare[T, *Ts](StatementBare, BasicSelect):
         """ Limit number of returned rows """
         self._limit = n
         return self
-    
+
+
     @property
     def fetch(self) -> Fetch[T, *Ts]:
         """
@@ -144,7 +145,3 @@ class SelectBare[T, *Ts](StatementBare, BasicSelect):
 
     def __repr__(self) -> str:
         return repr(self.fetch)
-
-
-    def _repr_html_(self) -> str | None:
-        return self.fetch._repr_html_()

@@ -67,7 +67,11 @@ class Column[CT: SqlValue]:
         return self._name
 
     def __repr__(self) -> str:
-        return f"Column({"*" if self.primary else ""}{self._name}[{self._type.__name__}])"
+        return (
+            f"Column({"*" if self.primary else ""}"
+            f"{self._name}[{self._type.__name__}"
+            f"{" | None" if self.nullable else ""}])"
+        )
 
     def __set_name__(self, owner, name):
         self._name = name
@@ -88,7 +92,9 @@ class Column[CT: SqlValue]:
         return Compare(self, "=", other)
     
     @overload
-    def __ne__(self, other: CT | None) -> Compare | Check: ...
+    def __ne__(self, other: None) ->  Check: ... 
+    @overload
+    def __ne__(self, other: CT) -> Compare: ...
     @overload
     @deprecated("Comparing a column with a value of the wrong type")
     def __ne__(self, other: object) -> Never: ...
@@ -127,4 +133,21 @@ class Column[CT: SqlValue]:
 
     def between(self, start : CT, stop : CT):
         return Predicated(self, f"BETWEEN ? AND ?", start, stop)
-    
+
+
+    def count(self) -> Column[int]:
+        inst = Column(int)
+        inst._name = f"COUNT({self.name})"
+        return inst
+
+
+    def max(self) -> Column[CT | None]:
+        inst = Column(self._type, nullable=True)
+        inst._name = f"MAX({self.name})"
+        return inst
+
+
+    def min(self) -> Column[CT | None]:
+        inst = Column(self._type, nullable=True)
+        inst._name = f"MIN({self.name})"
+        return inst

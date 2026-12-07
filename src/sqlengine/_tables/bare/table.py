@@ -1,15 +1,13 @@
 import logging
 
-from typing  import Any
-from typing  import overload
+from typing import Any, overload
 
 from sqlengine.exceptions import TableIndexError
-
 from sqlengine._common.types import FetchRow, SqlValue
 
 from ._routines import get_dunders, validate_attributes, register_types
-
 from .statements import SelectBare, UpdateBare, DeleteBare
+
 from ..base import BasicMixin
 
 
@@ -62,14 +60,6 @@ class SqlTableMixinBare(BasicMixin):
         validate_attributes(cls)
 
         cls.__detect_types__ = int(register_types(decl_types))
-    
-
-    def __str__(self) -> str:
-        return f"{self.__class__.__name__}(database={self.database}, tablename={self.tablename})"
-    
-
-    def __len__(self) -> int:
-        return self.select.aggregate("COUNT").fetch.scalar(default=0)
 
     
     @overload

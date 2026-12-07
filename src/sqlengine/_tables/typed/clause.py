@@ -93,8 +93,6 @@ class Predicated(Clause):
         return f"{self.col._name} {repr_expr}"
         
 
-
-
 class MultiClause(Clause):
 
     def __init__(self, first : Clause, second : Clause, join : str) -> None:

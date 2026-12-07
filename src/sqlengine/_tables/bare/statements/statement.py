@@ -71,11 +71,7 @@ class StatementBare(BasicStatement, ABC):
     def __str__(self) -> str:
         query, _ = self.build()
         return query
-    
 
-    def __iter__(self) -> Iterator:
-        raise SqlEngineError("Can iterate only over `Select` statements")
-    
 
 class MutationalStatementBare(StatementBare, ABC):
     

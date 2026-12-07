@@ -14,7 +14,7 @@ class StatementTyped(BasicStatement, ABC):
         super().__init__(connection, tableschema)
 
         self._clause  : Clause | None = None
-        self._columns : tuple[Column, ...] = ()
+        self._columns : tuple[Column, ...] = () # TODO: UPDATE does not use
 
 
     def _build_clause(self) -> tuple[str | None, tuple[SqlValue, ...]]:
@@ -26,12 +26,6 @@ class StatementTyped(BasicStatement, ABC):
     def where(self, clause : Clause):
         self._clause = clause
         return self
-
-
-    @property
-    def selected_colnames(self) -> tuple[str, ...] | None:
-        return tuple(col.name for col in self._columns) or None
-
 
 
     @property

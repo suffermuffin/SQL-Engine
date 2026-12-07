@@ -15,9 +15,8 @@ def get_dunders(cls : "type[SqlTableMixinTyped]"):
         if not k.startswith("__") and not callable(v)
     }
 
-    tablename = cls.__tablename__ if \
-        hasattr(cls, "__tablename__") and cls.__tablename__ is not None\
-        else cls.__name__
+    namespace = vars(cls)
+    tablename = namespace.get("__tablename__") or cls.__name__
 
     columns  = []
     colnames = []

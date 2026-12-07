@@ -127,7 +127,6 @@ class BasicMixin[T, *Ts](ABC):
         Args:
             autocommit (bool): If `True`, will commit changes at the end of transaction
         """
-        
         return self._connection_manager.transaction(autocommit)
 
 

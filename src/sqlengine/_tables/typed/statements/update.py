@@ -1,12 +1,12 @@
 from typing import Self
 
-from ...._common import sqlgen as sql
-from ...._common.connection import ConnectionManager
-from ..clause import Compare, Check
-from ...._common.types import Schema, SqlValue
-from ....exceptions import SqlEngineError
+from sqlengine._common import sqlgen as sql
+from sqlengine._common.connection import ConnectionManager
+from sqlengine._common.types import Schema, SqlValue
+from sqlengine.exceptions import SqlEngineError
 
 from .statement import MutationalStatementTyped
+from ..clause import Compare, Check
 
 
 class UpdateTyped(MutationalStatementTyped):

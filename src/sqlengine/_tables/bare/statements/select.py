@@ -80,23 +80,6 @@ class SelectBare[T, *Ts](StatementBare, BasicSelect):
         """
         query, args = self.build()
         return Fetch(query, *args, connection_manager=self._connection)
-
-
-    def __iter__(self) -> Iterator[FetchRow]:
-        """ 
-        Select statement rows iterator, same as `fetch.iter()`.
-        Requires an open transaction.
-
-        Example:
-        
-        ```python
-        with table.transaction():
-            for row in table.select.where.gt("Age", 30):
-                process_row(row)
-        ```
-        """
-
-        return iter(self.fetch)
     
 
     def _build(self, where_clause : str, *args : SqlValue) -> tuple[str, tuple[SqlValue, ...]]:

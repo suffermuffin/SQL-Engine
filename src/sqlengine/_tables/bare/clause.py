@@ -136,8 +136,14 @@ class Where[T : "StatementBare"]:
 
     
     def __iter__(self):
-        return iter(self._statement)
+        from .statements.select import SelectBare # TODO: This circular import purgatory
+        if isinstance(self._statement, SelectBare):
+            return iter(self._statement)
+        raise TypeError
     
 
     def _repr_html_(self) -> str | None:
-        return self._statement._repr_html_()
+        meth = getattr(self._statement, "_repr_html_")
+        if not meth:
+            return None 
+        return meth()

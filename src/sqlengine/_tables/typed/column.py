@@ -8,7 +8,7 @@ from sqlengine._common import sqlgen as sql
 
 from .clause import Check, Compare, Predicated
 
-_TYPES_MAP : dict[type, str] = {
+_TYPES_MAP : dict[type, str] = { # TODO: unify
     int     : "INTEGER",
     float   : "REAL",
     str     : "TEXT",

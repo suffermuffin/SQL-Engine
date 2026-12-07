@@ -1,6 +1,5 @@
-from ..._common.types import SqlValue
+from sqlengine._common.types import SqlValue
 from ..base.table import BasicMixin
-from ..._common.repr import to_html
 
 from .column import Column
 from ._routines import get_dunders, register_custom_types
@@ -30,11 +29,6 @@ class SqlTableMixinTyped[T : SqlValue, *Ts](BasicMixin[T, *Ts]):
     @property
     def select(self):
         return SelectBuilder[T, *Ts](self._connection_manager, self.schema)
-
-
-    def _repr_html_(self) -> str | None:
-        rows = self.select.fetch.many(16)
-        return to_html(self.colnames, rows, 15)
 
 
     @property

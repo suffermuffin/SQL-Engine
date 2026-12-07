@@ -12,7 +12,7 @@ from ...base.statements import BasicSelect
 from ...bare.statements import SelectBare
 
 
-class SelectTyped[T, *Ts](StatementTyped, BasicSelect):
+class SelectTyped[T, *Ts](StatementTyped, BasicSelect[T, *Ts]):
 
     
     def __init__(self, connection: ConnectionManager, tableschema: Schema, *columns : Column) -> None:
@@ -69,7 +69,6 @@ class SelectTyped[T, *Ts](StatementTyped, BasicSelect):
     def fetch(self):
         query, args = self._build_query()
         return Fetch[T, *Ts](query, *args, connection_manager=self._connection)
-
 
 
 class SelectBuilder[T, *Ts](SelectTyped):

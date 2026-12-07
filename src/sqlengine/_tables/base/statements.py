@@ -1,9 +1,9 @@
 from abc import ABC, abstractmethod
+from typing import Iterator
 
-from ..._common.connection import ConnectionManager
-from ..._common.types import Schema
-from ..._common.fetch import Fetch
-from ..._common import to_html
+from sqlengine._common.connection import ConnectionManager
+from sqlengine._common.types import Schema
+from sqlengine._common.fetch import Fetch
 
 
 class BasicStatement(ABC):
@@ -22,12 +22,28 @@ class BasicStatement(ABC):
 
 
 
-class BasicSelect(BasicStatement):
+class BasicSelect[T, *Ts](BasicStatement):
 
     @property
     @abstractmethod
-    def fetch(self) -> Fetch: ...
+    def fetch(self) -> Fetch[T, *Ts]: ...
 
 
     def _repr_html_(self):
         return self.fetch._repr_html_()
+
+
+    def __iter__(self) -> Iterator[tuple[T, *Ts]]:
+        """ 
+        Select statement rows iterator, same as `fetch.iter()`.
+        Requires an open transaction.
+
+        Example:
+        
+        ```python
+        with table.transaction():
+            for row in table.select.where.gt("Age", 30):
+                process_row(row)
+        ```
+        """
+        return iter(self.fetch)

@@ -1,3 +1,4 @@
 from .connection import ConnectionManager
 from .fetch import Fetch
 from .repr import to_html
+from .query import SelectQuery

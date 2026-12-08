@@ -4,6 +4,7 @@ from sqlengine._common.types import Schema, SqlValue
 from sqlengine._common.connection import ConnectionManager
 from sqlengine._common.fetch import Fetch
 from sqlengine._common import sqlgen as sql
+from sqlengine._common import SelectQuery
 
 from .statement import StatementTyped
 from ..column import Column
@@ -15,11 +16,11 @@ from ...bare.statements import SelectBare
 class SelectTyped[T, *Ts](StatementTyped, BasicSelect[T, *Ts]):
 
     
-    def __init__(self, connection: ConnectionManager, tableschema: Schema, *columns : Column) -> None:
+    def __init__(self, connection: ConnectionManager, tableschema: Schema) -> None:
         super().__init__(connection, tableschema)
-        self._columns = columns
+        self._columns : tuple[Column[Any], ...] = ()
         self._order : dict[Column, bool] = {}
-        self._limit : int | None = None
+        self._limit : tuple[int, int | None] | None = None
 
 
     def __call__(self, *columns : Column) -> Self:
@@ -32,85 +33,36 @@ class SelectTyped[T, *Ts](StatementTyped, BasicSelect[T, *Ts]):
         return self
 
 
-    def limit(self, limit : int) -> Self:
-        self._limit = limit
+    def limit(self, limit : int, offset : int | None = None) -> Self:
+        self._limit = (limit, offset)
         return self
+
+    def _rcols_str(self) -> list[str]:
+        return [col.name for col in self._columns]
+
+    def _rclause(self) -> tuple[str, tuple[SqlValue, ...]] | None:
+        if self._clause is None:
+            return None
+        return self._clause.build()
+
+    def _rorder(self) -> list[tuple[str, bool]]:
+        return [(col.name, is_asc) for col, is_asc in self._order.items()]
 
 
     def _build_query(self) -> tuple[str, tuple[SqlValue, ...]]:
-        later_args = []
-        clause, args = self._build_clause()
-        tablename = self._tableschema["tablename"]
 
-        limit = None
-        order = None
+        builder = SelectQuery(self._tableschema["tablename"])
 
-        if self._limit is not None:
-            limit = "?"
-            later_args.append(self._limit)
+        builder\
+            .set_cols(self._rcols_str())\
+            .set_where(self._rclause())\
+            .set_order(*self._rorder())\
+            .set_limit(self._limit)
 
-        if len(self._order) > 0:
-            order = ", ".join(
-                [
-                    f"{col.name} {'ASC' if is_asc else 'DESC'}"
-                    for col, is_asc in self._order.items()
-                ]
-            )
-        query = sql.select(
-            tablename, self.sel_colnames, clause,
-            order_by=order,
-            limit=limit
-        )
+        return builder.get_query()
 
-        return query, (*args, *later_args)
-        
 
     @property
     def fetch(self):
         query, args = self._build_query()
         return Fetch[T, *Ts](query, *args, connection_manager=self._connection)
-
-
-class SelectBuilder[T, *Ts](SelectTyped):
-
-
-    @property
-    def _typed_select(self) -> SelectTyped[T, *Ts]:
-        return SelectTyped[T, *Ts](self._connection, self._tableschema)
-    
-
-    def where(self, clause: Clause) -> SelectTyped[T, *Ts]:
-        return self._typed_select.where(clause)
-
-
-    @overload
-    def __call__[A : SqlValue](self, c1: Column[A], /) -> SelectTyped[A]: ...
-    
-    @overload
-    def __call__[A : SqlValue, B : SqlValue](
-        self, c1: Column[A], c2: Column[B], /
-    ) -> SelectTyped[A, B]: ...
-    
-    @overload
-    def __call__[A : SqlValue, B : SqlValue, C : SqlValue](
-        self, c1: Column[A], c2: Column[B], c3: Column[C], /
-    ) -> SelectTyped[A, B, C]: ...
-    
-    @overload
-    def __call__(self, *cols: Column[Any]) -> SelectTyped[T, *Ts]: ...
-    
-    @overload
-    def __call__(self, *cols: str) -> SelectBare[Any, tuple[Any, ...]]: ...
-
-    def __call__(self, *cols):
-
-        if len(cols) < 1:
-            return SelectTyped[T, *Ts](self._connection, self._tableschema)
-        
-        if all(isinstance(c, Column) for c in cols):
-            return SelectTyped(self._connection, self._tableschema, *cols)
-        
-        if all(isinstance(c, str) for c in cols):
-            return SelectBare(self._connection, self._tableschema)(*cols)
-        
-        raise TypeError(f"Unexpected column types sequence: {[type(c) for c in cols]}")

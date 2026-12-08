@@ -1,11 +1,11 @@
-from typing import Literal, Iterator, Self
+from typing import Literal, Self
 
 from sqlengine.exceptions import SqlEngineError
 
 from sqlengine._common import sqlgen as sql
 from sqlengine._common.connection import ConnectionManager
 from sqlengine._common.fetch import Fetch
-from sqlengine._common.types import SqlValue, Schema, FetchRow
+from sqlengine._common.types import SqlValue, Schema
 
 from sqlengine._tables.base import BasicSelect
 from .statement import StatementBare
@@ -83,7 +83,7 @@ class SelectBare[T, *Ts](StatementBare, BasicSelect):
     
 
     def _build(self, where_clause : str, *args : SqlValue) -> tuple[str, tuple[SqlValue, ...]]:
-
+        # TODO: replace with query builder
         order   = sql.format_list(self._order_by, brackets=False) if self._order_by else None
         group   = sql.format_list(self._group_by, brackets=False) if self._group_by else None
         columns = sql.format_list(self._columns,  brackets=False) if self._columns  else None

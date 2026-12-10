@@ -120,6 +120,15 @@ def select(
     return query
 
 
+def table_exists(tablename : str = "?"):
+    query = (
+        "SELECT 1 FROM sqlite_master "
+        f"WHERE type = 'table' AND name = {tablename} "
+        "COLLATE NOCASE LIMIT 1"
+    )
+    return query
+
+
 def upsert(tablename : str, columns : Sequence[str], primary_key : Sequence[str]) -> str:
     """
     Creates query to upsert (update or insert) row based on `primary_key`

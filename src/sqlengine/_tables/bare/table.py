@@ -14,7 +14,7 @@ from ..base import BasicMixin
 logger = logging.getLogger("sqlengine")
 
 
-class SqlTableMixinBare(BasicMixin):
+class SqlTableMixinBare[T : SqlValue, *Ts](BasicMixin[T, *Ts]):
     """
     Lightweight wrapper for SQLite3 tables
     

@@ -2,6 +2,7 @@ from sqlengine._common.types import SqlValue
 from ..base.table import BasicMixin
 
 from .column import Column
+from .clause import Clause
 from ._routines import get_dunders, register_custom_types
 from .statements import (
     SelectBuilder,
@@ -39,3 +40,7 @@ class SqlTableMixinTyped[T : SqlValue, *Ts](BasicMixin[T, *Ts]):
     @property
     def update(self) -> UpdateTyped:
         return UpdateTyped(self._connection_manager, self.schema)
+
+
+    def __getitem__(self, key : Clause):
+        return self.select.where(key).fetch.all()

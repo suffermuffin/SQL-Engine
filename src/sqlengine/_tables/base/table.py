@@ -66,7 +66,11 @@ class BasicMixin[T, *Ts](ABC):
         return params
 
 
-    def _repr_html_(self) -> str | None: 
+    def _repr_html_(self) -> str | None:
+        
+        if self.database == ":memory:" and not self.in_transaction():
+            return None
+        
         rows = self.select.fetch.many(15)
         return to_html(self.colnames, rows, 16)
     
@@ -132,6 +136,14 @@ class BasicMixin[T, *Ts](ABC):
 
     def in_transaction(self):
         return self.connection.in_transaction()
+
+
+    def exists(self) -> bool:
+        query = sql.table_exists()
+        exists = self.connection._fetch(
+            query, (self.tablename, ), "fetchone"
+        )
+        return exists is not None
 
 
     def _insert_columns(self, *args, **kwargs) -> list[str]:

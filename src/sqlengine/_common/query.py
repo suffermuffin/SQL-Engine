@@ -1,3 +1,5 @@
+from typing import Sequence
+
 from sqlengine._common.types import SqlValue
 from sqlengine._common.sqlgen import format_list, quote
 
@@ -7,64 +9,96 @@ class SelectQuery:
     def __init__(self, tablename : str) -> None:
         self.tablename = tablename
 
-        self.columns      : tuple[str, ...] | None                  = None
-        self.where        : tuple[str | None, tuple[SqlValue, ...]] | None = None
-        self.orders       : tuple[tuple[str, bool], ...] | None     = None
-        self.limit        : tuple[int, int | None] | None           = None
+        self._where     : tuple[str | None, tuple[SqlValue, ...]] | None = None
+        self._limit     : tuple[int, int | None] | None                  = None
+        self._aggregate : str | None                                     = None
+
+        self._columns   : list[str]              = []
+        self._orders    : list[tuple[str, bool]] = []
+        self._group_by  : list[str]              = []
 
     
-    def set_cols(self, columns : tuple[str, ...] | list[str] | None):
+    def set_cols(self, columns : Sequence[str]):
+        if isinstance(columns, str):
+            raise TypeError("Expected list-like sequence, not `str`")
+        
         if columns:
-            self.columns = tuple(columns)
+            self._columns.extend(columns)
+        
         return self
 
 
-    def set_where(self, clause_args : tuple[str | None, tuple[SqlValue, ...]] | None):
-        if clause_args:
-            self.where = clause_args
+    def set_where(self, clause_args : tuple[str, tuple[SqlValue, ...]] | None):
+        self._where = clause_args
         return self
 
 
-    def set_order(self, *orders : tuple[str, bool]):
+    def set_group_by(self, columns : Sequence[str]):
+        
+        if isinstance(columns, str):
+            raise TypeError("Expected list-like sequence, not `str`")
+
+        self._group_by.extend(columns)
+        return self
+
+
+    def set_order(self, orders : Sequence[tuple[str, bool]]):
         """ [colname, is_ascending] """
-        self.orders = orders
+        self._orders.extend(orders)
         return self
 
 
-    def set_limit(self, limit : tuple[int, int | None] | None = None):
-        self.limit = limit
+    def set_aggr(self, aggr : str | None): # TODO remove
+        self._aggregate = aggr
+        return self
+
+
+    def set_limit(self, limit : tuple[int, int | None] | None):
+        self._limit = limit
         return self
 
     @property
     def sorted_args(self):
         "where -> limit"
-        where  = self.where[1] if self.where is not None else ()
-        limits = (v for v in self.limit if v is not None) if self.limit is not None else ()
+        where  = self._where[1] if self._where is not None else ()
+        limits = (v for v in self._limit if v is not None) if self._limit is not None else ()
         return (*where, *limits)
 
 
     def rcolumns(self, expression : str):
-        if self.columns is None:
-            return f"{expression} *"
-        columns = format_list([col for col in self.columns], brackets=False)
-        return f"{expression} {columns}"
+        if not self._columns:
+            columns = "*"
+        else:
+            columns = format_list([col for col in self._columns], brackets=False)
+        
+        if not self._aggregate: # useless API, TODO remove
+            return f"{expression} {columns}"
+
+        return f"{expression} {self._aggregate}({columns})"
 
 
     def rwhere(self, expression : str):
-        if self.where is None:
+        if self._where is None:
             return expression
-        clause = self.where[0]
+        clause = self._where[0]
         return f"{expression} WHERE {clause}"
+
+
+    def rgroup(self, expression : str):
+        if not self._group_by:
+            return expression
+
+        return f"{expression} GROUP BY {format_list(self._group_by, brackets=False)}"
 
 
     def rorder(self, expression : str):
         
-        if self.orders is None or len(self.orders) < 1:
+        if self._orders is None or len(self._orders) < 1:
             return expression
 
         orders = [
             f"{col} {'ASC' if is_asc else 'DESC'}"
-            for col, is_asc in self.orders
+            for col, is_asc in self._orders
         ]
 
         fmt_orders = format_list(orders, brackets=False)
@@ -73,10 +107,10 @@ class SelectQuery:
 
     def rlimit(self, expression : str):
 
-        if self.limit is None:
+        if self._limit is None:
             return expression
         
-        offset = self.limit[1]
+        offset = self._limit[1]
 
         if offset is None:
             return f"{expression} LIMIT ?"
@@ -93,6 +127,7 @@ class SelectQuery:
         query = self.rcolumns(query)
         query = self.rtablename(query)
         query = self.rwhere(query)
+        query = self.rgroup(query)
         query = self.rorder(query)
         query = self.rlimit(query)
         args  = self.sorted_args

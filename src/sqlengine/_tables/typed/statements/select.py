@@ -1,16 +1,13 @@
-from typing import Self, Any, overload
+from typing import Self, Any
 
 from sqlengine._common.types import Schema, SqlValue
 from sqlengine._common.connection import ConnectionManager
 from sqlengine._common.fetch import Fetch
-from sqlengine._common import sqlgen as sql
 from sqlengine._common import SelectQuery
 
 from .statement import StatementTyped
 from ..column import Column
-from ..clause import Clause
 from ...base.statements import BasicSelect
-from ...bare.statements import SelectBare
 
 
 class SelectTyped[T, *Ts](StatementTyped, BasicSelect[T, *Ts]):
@@ -18,9 +15,10 @@ class SelectTyped[T, *Ts](StatementTyped, BasicSelect[T, *Ts]):
     
     def __init__(self, connection: ConnectionManager, tableschema: Schema) -> None:
         super().__init__(connection, tableschema)
-        self._columns : tuple[Column[Any], ...] = ()
-        self._order : dict[Column, bool] = {}
-        self._limit : tuple[int, int | None] | None = None
+        self._columns  : tuple[Column[Any], ...]       = ()
+        self._group_by : tuple[Column[Any], ...]       = ()
+        self._order    : dict[Column, bool]            = {}
+        self._limit    : tuple[int, int | None] | None = None
 
 
     def __call__(self, *columns : Column) -> Self:
@@ -33,12 +31,20 @@ class SelectTyped[T, *Ts](StatementTyped, BasicSelect[T, *Ts]):
         return self
 
 
+    def group_by(self, *columns : Column):
+        self._group_by = columns
+        return self
+
+
     def limit(self, limit : int, offset : int | None = None) -> Self:
         self._limit = (limit, offset)
         return self
 
     def _rcols_str(self) -> list[str]:
         return [col.name for col in self._columns]
+
+    def _rgroups(self) -> list[str]:
+        return [col.name for col in self._group_by]
 
     def _rclause(self) -> tuple[str, tuple[SqlValue, ...]] | None:
         if self._clause is None:
@@ -49,14 +55,15 @@ class SelectTyped[T, *Ts](StatementTyped, BasicSelect[T, *Ts]):
         return [(col.name, is_asc) for col, is_asc in self._order.items()]
 
 
-    def _build_query(self) -> tuple[str, tuple[SqlValue, ...]]:
+    def _build(self) -> tuple[str, tuple[SqlValue, ...]]:
 
         builder = SelectQuery(self._tableschema["tablename"])
 
         builder\
             .set_cols(self._rcols_str())\
             .set_where(self._rclause())\
-            .set_order(*self._rorder())\
+            .set_group_by(self._rgroups())\
+            .set_order(self._rorder())\
             .set_limit(self._limit)
 
         return builder.get_query()
@@ -64,5 +71,5 @@ class SelectTyped[T, *Ts](StatementTyped, BasicSelect[T, *Ts]):
 
     @property
     def fetch(self):
-        query, args = self._build_query()
+        query, args = self._build()
         return Fetch[T, *Ts](query, *args, connection_manager=self._connection)

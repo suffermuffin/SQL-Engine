@@ -26,6 +26,10 @@ class SelectBuilder[T, *Ts](SelectTyped):
 
     def limit(self, limit: int, offset: int | None = None) -> SelectTyped[T, *Ts]:
         return self._typed_select.limit(limit, offset)
+
+
+    def group_by(self, *columns: Column) -> SelectTyped[T, *Ts]:
+        return self._typed_select.group_by(*columns)
     
     
     # Let the overload hell unleash

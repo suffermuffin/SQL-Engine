@@ -6,6 +6,7 @@ from sqlengine._common import sqlgen as sql
 from sqlengine._common.connection import ConnectionManager
 from sqlengine._common.fetch import Fetch
 from sqlengine._common.types import SqlValue, Schema
+from sqlengine._common import SelectQuery
 
 from sqlengine._tables.base import BasicSelect
 from .statement import StatementBare
@@ -17,10 +18,11 @@ class SelectBare[T, *Ts](StatementBare, BasicSelect):
         super().__init__(connection, tableschema)
         
         self._columns   : list[str] = []
-        self._order_by  : list[str] = []
+        # self._order_by  : list[str] = []
+        self._order     : list[tuple[str, bool]] = []
         self._group_by  : list[str] = []
         self._aggregate : str | None = None
-        self._limit     : int | None = None
+        self._limit : tuple[int, int | None] | None = None
 
 
     def __call__(self, *columns : str) -> Self:
@@ -45,8 +47,7 @@ class SelectBare[T, *Ts](StatementBare, BasicSelect):
     
     def order_by(self, column : str, ascending : bool = True) -> Self:
         """ Order returned rows by provided column """
-        order = "ASC" if ascending else "DESC"
-        self._order_by.append(f"{column} {order}")
+        self._order.append((column, ascending))
         return self
     
 
@@ -56,9 +57,9 @@ class SelectBare[T, *Ts](StatementBare, BasicSelect):
         return self
     
 
-    def limit(self, n : int) -> Self:
+    def limit(self, limit : int, offset : int | None = None) -> Self:
         """ Limit number of returned rows """
-        self._limit = n
+        self._limit = (limit, offset)
         return self
 
 
@@ -80,34 +81,32 @@ class SelectBare[T, *Ts](StatementBare, BasicSelect):
         """
         query, args = self.build()
         return Fetch(query, *args, connection_manager=self._connection)
-    
+
+
+    def __build(self):
+        builder = SelectQuery(self._tableschema["tablename"])
+        builder\
+            .set_cols(self._columns)\
+            .set_where(self.where.build())\
+            .set_group_by(self._group_by)\
+            .set_order(self._order)\
+            .set_limit(self._limit)
+
+        return builder.get_query()
+
 
     def _build(self, where_clause : str, *args : SqlValue) -> tuple[str, tuple[SqlValue, ...]]:
         # TODO: replace with query builder
-        order   = sql.format_list(self._order_by, brackets=False) if self._order_by else None
-        group   = sql.format_list(self._group_by, brackets=False) if self._group_by else None
-        columns = sql.format_list(self._columns,  brackets=False) if self._columns  else None
-        
-        columns = "*" if not columns else columns
-        columns = columns if not self._aggregate else f"{self._aggregate}({columns})"
+        builder = SelectQuery(self._tableschema["tablename"])
+        builder\
+            .set_cols(self._columns)\
+            .set_aggr(self._aggregate)\
+            .set_where((where_clause, args) if where_clause else None)\
+            .set_group_by(self._group_by)\
+            .set_order(self._order)\
+            .set_limit(self._limit)
 
-        if self._limit is not None:
-            limit = "?"
-            args  = (*args, self._limit)
-        
-        else:
-            limit = None
-        
-        query = sql.select(
-            tablename   = self._tableschema["tablename"], 
-            columns     = columns, 
-            where_clause= where_clause, 
-            order_by    = order, 
-            group_by    = group,
-            limit       = limit,
-        )
-        
-        return query, args
+        return builder.get_query()
     
     
     def _reset(self) -> None:

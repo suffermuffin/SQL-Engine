@@ -50,12 +50,13 @@ def create_table(
     columns_types = format_list([
         f'{col} {dtype}' for col, dtype 
         in zip(columns, types)], brackets=False)
+
     
-    primary_keys = format_list(primary)
+    primary_keys = f", PRIMARY KEY {format_list(primary)}" if primary else ""
     
     return (
         f"CREATE TABLE IF NOT EXISTS {tablename} "
-        f"({columns_types}, PRIMARY KEY {primary_keys});"
+        f"({columns_types}{primary_keys});"
     )
 
 

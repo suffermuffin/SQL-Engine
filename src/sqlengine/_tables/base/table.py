@@ -76,6 +76,8 @@ class BasicMixin[T, *Ts](ABC):
 
 
     def _repr_html_(self) -> str | None:
+        if not self.exists():
+            return None
         rows = self.select.fetch.many(15)
         return to_html(self.colnames, rows, 16)
     

@@ -4,14 +4,14 @@ import warnings
 from abc import ABC, abstractmethod
 from contextlib import contextmanager
 
-from typing  import Sequence, Literal, Any, Self
+from typing  import Sequence, Literal, Self
 from pathlib import Path
 
-from sqlengine.exceptions import SqlEngineWarning, SqlEngineError
+from sqlengine.exceptions import SqlEngineWarning, SqlEngineError, NestedTransactionError
 from sqlengine._common.types import Schema
 
 from sqlengine._common import ConnectionManager, to_html
-from sqlengine._common.connection import BasicConnectionManager
+from sqlengine._common.connection import BasicConnectionManager, TransactionManager
 from sqlengine._common import sqlgen as sql
 
 from .statements import BasicSelect, BasicStatement
@@ -120,16 +120,27 @@ class BasicMixin[T, *Ts](ABC):
         return self
 
 
-    def transaction(self, autocommit: bool = True) -> Self:
+    @contextmanager
+    def transaction(self, autocommit: bool = True):
         """ 
         Creates context manager to use class methods in transaction
 
         Args:
             autocommit (bool): If `True`, will commit changes at the end of transaction
         """
-        return self._from_manager(self.connection.transaction(autocommit))
+        
+        own = self._connection_manager
+        if isinstance(own, TransactionManager):
+            raise NestedTransactionError("This table is already in a transaction")
 
+        with own.transaction(autocommit) as tx:
+            self._connection_manager = tx
+            try:
+                yield tx
+            finally:
+                self._connection_manager = own
 
+            
     def in_transaction(self):
         return self.connection.in_transaction()
 
@@ -290,19 +301,7 @@ class BasicMixin[T, *Ts](ABC):
     
 
     @property
-    def connection(self) -> ConnectionManager:
+    def connection(self) -> BasicConnectionManager:
         """ Access connection manager instance """
         return self._connection_manager
-    
-
-    @property
-    def connection_params(self) -> dict[str, Any]:
-        """ Connection parameters used in connection creation """
-        return self._connection_manager.connection_params
-
-    
-    @connection_params.setter
-    def connection_params(self, value : dict[str, Any]) -> None:
-        self._connection_manager.connection_params = value
-    
     

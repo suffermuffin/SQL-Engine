@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
-from typing import Iterator
+from typing import Iterator, Any
 
-from sqlengine._common.connection import ConnectionManager
+from sqlengine._common.connection import BasicConnectionManager
 from sqlengine._common.types import Schema
 from sqlengine._common.fetch import Fetch
 
@@ -11,7 +11,7 @@ class BasicStatement(ABC):
     Statement object that helps you build queries and execute them
     """
 
-    def __init__(self, connection : ConnectionManager, tableschema : Schema) -> None:
+    def __init__(self, connection : BasicConnectionManager, tableschema : Schema) -> None:
         self._tableschema = tableschema
         self._connection  = connection
 

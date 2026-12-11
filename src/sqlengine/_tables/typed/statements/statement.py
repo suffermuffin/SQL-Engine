@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 
-from ...._common.connection import ConnectionManager
-from ...._common.types import Schema, SqlValue
+from sqlengine._common.connection import BasicConnectionManager
+from sqlengine._common.types import Schema, SqlValue
 
 from ...base.statements import BasicStatement
 from ..clause import Clause
@@ -10,7 +10,7 @@ from ..column import Column
 
 class StatementTyped(BasicStatement, ABC):
 
-    def __init__(self, connection: ConnectionManager, tableschema: Schema) -> None:
+    def __init__(self, connection: BasicConnectionManager, tableschema: Schema) -> None:
         super().__init__(connection, tableschema)
 
         self._clause  : Clause | None = None

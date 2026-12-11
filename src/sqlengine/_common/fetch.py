@@ -2,9 +2,9 @@ import sqlite3
 
 from typing import Any, Iterator, cast, overload
 
-from sqlengine.exceptions import TableIndexError, OutsideTransactionError
+from sqlengine.exceptions import TableIndexError
 
-from .connection import ConnectionManager
+from .connection import BasicConnectionManager
 from .types import SqlValue
 from .repr  import to_html
 
@@ -25,7 +25,7 @@ class Fetch[T, *Ts]:
             self,
             query : str,
             *args : SqlValue,
-            connection_manager : ConnectionManager,
+            connection_manager : BasicConnectionManager,
         ) -> None:
 
         self._query = query
@@ -40,7 +40,7 @@ class Fetch[T, *Ts]:
 
     def first(self) -> tuple[T, *Ts] | None:
         """ Fetch first row or `None` if it does not exist """
-        out = self._connection._fetch(self._query, self._args, method="fetchone")
+        out = self._connection.fetchone(self._query, *self._args)
         return cast(tuple[T, *Ts] | None, out)
 
 
@@ -54,13 +54,13 @@ class Fetch[T, *Ts]:
 
     def many(self, size : int = 1) -> list[tuple[T, *Ts]]:
         """ Fetch first `size` rows """
-        out = self._connection._fetch(self._query, self._args, method="fetchmany", size=size)
+        out = self._connection.fetchmany(self._query, *self._args, size=size)
         return cast(list[tuple[T, *Ts]], out)
 
 
     def all(self) -> list[tuple[T, *Ts]]:
         """ Fetch all rows """
-        out = self._connection._fetch(self._query, self._args, method="fetchall")
+        out = self._connection.fetchall(self._query, *self._args)
         return cast(list[tuple[T, *Ts]], out)
 
 
@@ -116,7 +116,7 @@ class Fetch[T, *Ts]:
                 process_row(row)
         ```
         """
-        cursor = self._open_cursor("iter")
+        cursor = self._open_cursor()
 
         def rows() -> Iterator[tuple[T, *Ts]]:
             while (row := cursor.fetchone()) is not None:
@@ -143,7 +143,7 @@ class Fetch[T, *Ts]:
         if size < 1:
             raise ValueError(f"Batch size must be at least 1, got {size}")
 
-        cursor = self._open_cursor("itermany")
+        cursor = self._open_cursor()
 
         def batches() -> Iterator[list[tuple[T, *Ts]]]:
             while batch := cursor.fetchmany(size):
@@ -157,17 +157,8 @@ class Fetch[T, *Ts]:
         return self.iter()
 
 
-    def _open_cursor(self, method : str) -> sqlite3.Cursor:
-        """
-        Checks the transaction and executes the query on a new cursor. Done eagerly,
-        so errors are raised where `iter`/`itermany` is called, not on the first `next()`
-        """
-        if not self._connection.in_transaction():
-            raise OutsideTransactionError(
-                f"To use `{method}()` you have to keep open the transaction of the table"
-            )
-
-        cursor = self._connection.tx_conn.cursor()
+    def _open_cursor(self) -> sqlite3.Cursor:
+        cursor = self._connection.conn.cursor()
         cursor.execute(self._query, self._args)
         return cursor
 
@@ -181,7 +172,7 @@ class Fetch[T, *Ts]:
         Jupyter representation: first 25 rows of the query as a table. 
         Column headers are named as SQLite reports them for this query
         """
-        limit = 26
+        limit = 16
         columns, repr_rows = self._connection._fetch_described(self._query, self._args, size=limit)
 
         if not columns:

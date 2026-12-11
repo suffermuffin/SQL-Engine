@@ -1,16 +1,17 @@
 import logging
-import sqlite3
 import warnings
 
 from abc import ABC, abstractmethod
+from contextlib import contextmanager
 
 from typing  import Sequence, Literal, Any, Self
 from pathlib import Path
 
-from sqlengine.exceptions import SqlEngineWarning, OutsideTransactionError
+from sqlengine.exceptions import SqlEngineWarning, SqlEngineError
 from sqlengine._common.types import Schema
 
 from sqlengine._common import ConnectionManager, to_html
+from sqlengine._common.connection import BasicConnectionManager
 from sqlengine._common import sqlgen as sql
 
 from .statements import BasicSelect, BasicStatement
@@ -40,8 +41,7 @@ class BasicMixin[T, *Ts](ABC):
             database, **self._merge_params(connection_params)
         )
 
-        if create and not self.database == ":memory:":
-            self.spawn()
+        self.spawn()
 
     
     @classmethod
@@ -66,11 +66,16 @@ class BasicMixin[T, *Ts](ABC):
         return params
 
 
+    def __enter__(self) -> Self:
+        self._connection_manager.__enter__()
+        return self
+
+
+    def __exit__(self, exc_type, exc_val, exc_tb) -> None:
+        self._connection_manager.__exit__(exc_type, exc_val, exc_tb)
+
+
     def _repr_html_(self) -> str | None:
-        
-        if self.database == ":memory:" and not self.in_transaction():
-            return None
-        
         rows = self.select.fetch.many(15)
         return to_html(self.colnames, rows, 16)
     
@@ -95,15 +100,6 @@ class BasicMixin[T, *Ts](ABC):
 
     def spawn(self) -> Self:
         """ Create table if not exists """
-
-        if not self.connection.in_transaction() \
-            and self.database == ":memory:":
-
-            raise OutsideTransactionError(
-                "Creating table in ':memory:' "
-                "database outside transaction "
-                "has no effect"
-            )
        
         query = sql.create_table(
             self.__tablename__, self.__colnames__, 
@@ -122,16 +118,16 @@ class BasicMixin[T, *Ts](ABC):
         
         self._connection_manager.execute(sql.drop_table(self.tablename))
         return self
-    
 
-    def transaction(self, autocommit : bool = True):
+
+    def transaction(self, autocommit: bool = True) -> Self:
         """ 
         Creates context manager to use class methods in transaction
 
         Args:
             autocommit (bool): If `True`, will commit changes at the end of transaction
         """
-        return self._connection_manager.transaction(autocommit)
+        return self._from_manager(self.connection.transaction(autocommit))
 
 
     def in_transaction(self):
@@ -140,8 +136,8 @@ class BasicMixin[T, *Ts](ABC):
 
     def exists(self) -> bool:
         query = sql.table_exists()
-        exists = self.connection._fetch(
-            query, (self.tablename, ), "fetchone"
+        exists = self.connection.fetchone(
+            query, self.tablename
         )
         return exists is not None
 
@@ -192,6 +188,9 @@ class BasicMixin[T, *Ts](ABC):
         table.upsert(ID=0, age=21)
         ```
         """
+        if len(self.primary) < 1:
+            raise SqlEngineError("Can't upsert on tables with no `primary` key, use `update`")
+
         columns = self._insert_columns(*args, **kwargs)
         query = sql.upsert(self.tablename, columns, self.primary)
         self._connection_manager.execute(query, *args, *kwargs.values())
@@ -237,6 +236,15 @@ class BasicMixin[T, *Ts](ABC):
             raise ValueError("Unreachable")
 
         return count[0]
+
+
+    @classmethod
+    def _from_manager(cls, manager: BasicConnectionManager, *, source=None) -> Self:
+        obj = cls.__new__(cls)
+        obj.database = manager.database
+        obj._connection_manager = manager
+        # obj._source = source # TODO: Do we need it at all?
+        return obj
 
 
     @property
@@ -285,18 +293,6 @@ class BasicMixin[T, *Ts](ABC):
     def connection(self) -> ConnectionManager:
         """ Access connection manager instance """
         return self._connection_manager
-    
-
-    @property
-    def tx_connection(self) -> sqlite3.Connection:
-        """ Access connection while in transaction """
-        return self._connection_manager.tx_conn
-
-
-    @property
-    def tx_cursor(self) -> sqlite3.Cursor:
-        """ Access cursor while in transaction """
-        return self._connection_manager.tx_cursor
     
 
     @property

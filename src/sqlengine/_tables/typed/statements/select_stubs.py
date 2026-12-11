@@ -8,7 +8,7 @@ from ..clause import Clause
 from ...bare.statements import SelectBare
 
 
-class SelectBuilder[T, *Ts](SelectTyped):
+class SelectBuilder[T, *Ts](SelectTyped[T, *Ts]):
 
 
     @property
@@ -134,7 +134,7 @@ class SelectBuilder[T, *Ts](SelectTyped):
     # Sprinkle holy water on it
     
     @overload
-    def __call__(self, *cols: Column[Any]) -> SelectTyped: ...
+    def __call__(self, *cols: Column[Any]) -> SelectTyped[T, *Ts]: ...
     
     @overload
     def __call__(self, *cols: str) -> SelectBare[Any, tuple[Any, ...]]: ...

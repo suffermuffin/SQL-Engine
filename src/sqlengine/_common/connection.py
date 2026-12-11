@@ -1,16 +1,27 @@
 import sqlite3
 import logging
 import os
+import weakref
 
-from typing import overload, Literal, Sequence, Callable, Any
+from typing import overload
+from typing import (
+    Literal, 
+    Sequence, 
+    Callable, 
+    Any, 
+    Self
+)
+
 from contextlib import contextmanager
 from pathlib import Path
+from abc import ABC, abstractmethod
 
-from .types import SqlValue, SqlRow, FetchRow
-from ..exceptions import (
+from sqlengine._common.types import SqlValue, SqlRow, FetchRow
+from sqlengine.exceptions import (
     TransactionError, 
     NestedTransactionError, 
     OutsideTransactionError,
+    SqlEngineError
 )
 
 
@@ -18,28 +29,37 @@ logger = logging.getLogger("sqlengine")
 logger.setLevel(os.getenv("SQL_ENGINE_LOG_LEVEL", "WARNING").upper())
 
 
-class ConnectionManager:
+class BasicConnectionManager(ABC):
+    """ Shared read and write plumbing over a connection the subclass owns """
 
-    """ 
-    Connection manager for sqlite3 
-    
-    Args:
+    _conn: sqlite3.Connection
 
-        database (str): database filename to connect to. If `":memory:"` is passed, then database will be set in memory.
-        **connection_params: Params to create connection with. Reference: https://docs.python.org/3/library/sqlite3.html#sqlite3.connect
-    """
-
-    _trans : sqlite3.Connection
-    _trans_cursor : sqlite3.Cursor
-
-    def __init__(self, database : str | Path | Literal[":memory:"], **connection_params) -> None:
-        
+    def __init__(self, database: str | Path) -> None:
         self.database = database
-        self.connection_params = connection_params
 
-        self._is_managed_transaction = False
+    @property
+    def conn(self) -> sqlite3.Connection:
+        return self._conn
 
-    
+
+    def _read[R](self, query, args, read: Callable[[sqlite3.Cursor], R]) -> R:
+        logger.debug(f"{self.database}: {query} {args}")
+        return read(self.conn.execute(query, args))
+
+
+    def _write(self, query, args, method) -> None:
+        logger.debug(f"{self.database}: {query} {args}")
+        getattr(self.conn, method)(query, args)
+
+
+    def __enter__(self) -> Self:
+        return self
+
+
+    def __exit__(self, exc_type, exc_val, exc_tb) -> None:
+        self.close()
+
+
     @overload
     def _fetch(
         self, query : str, args : SqlRow, method : Literal["fetchone"]
@@ -73,6 +93,26 @@ class ConnectionManager:
 
         return self._read(query, args, read)
 
+    @overload    
+    def _execute(self, query : str, args : tuple[SqlValue, ...], method : Literal["execute"]) -> None: ...
+    @overload
+    def _execute(self, query : str, args : Sequence[SqlRow], method : Literal["executemany"]) -> None: ...
+    
+    def _execute(
+            self, 
+            query  : str,
+            args   : tuple[SqlValue, ...] | Sequence[SqlRow] = (),
+            method : Literal["execute", "executemany"]       = "execute"
+        ) -> None: 
+        """
+
+        Args:
+            query (str): SQL query to execute on SQLite3 DB
+            *args (Any): Arguments to the execution
+            method (str): "execute" or "executemany"
+        """
+        self._write(query, args, method)
+        
 
     def _fetch_described(
             self, 
@@ -100,59 +140,9 @@ class ConnectionManager:
         return self._read(query, args, read)
 
 
-    def _read[R](self, query : str, args : SqlRow, read : Callable[[sqlite3.Cursor], R]) -> R:
-        """ 
-        Executes `query` on the transaction cursor, or on a new connection outside 
-        of transaction, and passes the cursor to `read` to collect the result
-        """
-        logger.debug(f"{self.database}: {query} {args}")
-
-        if self.in_transaction():
-            self._trans_cursor.execute(query, args)
-            return read(self._trans_cursor)
-
-        with self.connect() as conn:
-            cursor = conn.cursor()
-            cursor.execute(query, args)
-            return read(cursor)
-
-    
-    @overload    
-    def _execute(self, query : str, args : tuple[SqlValue, ...], method : Literal["execute"]) -> None: ...
-    @overload
-    def _execute(self, query : str, args : Sequence[SqlRow], method : Literal["executemany"]) -> None: ...
-    
-    def _execute(
-            self, 
-            query  : str,
-            args   : tuple[SqlValue, ...] | Sequence[SqlRow] = (),
-            method : Literal["execute", "executemany"]       = "execute"
-        ) -> None: 
-        """
-        Shortcut to connect() -> execute[<many>]() -> commit() for single operations. 
-        Can be used in transaction using `transaction()` manager.
-
-        Args:
-            query (str): SQL query to execute on SQLite3 DB
-            *args (Any): Arguments to the execution
-            method (str): "execute" or "executemany"
-        """
-        logger.debug(f"{self.database}: {query} {args}")
-
-        if self.in_transaction():
-            getattr(self._trans_cursor, method)(query, args)
-            return
-        
-        with self.connect() as conn:
-            cursor = conn.cursor()
-            getattr(cursor, method)(query, args)
-            conn.commit()
-
-
     def execute(self, query : str, *args) -> None:
         """
-        Shortcut to connect() -> execute() -> commit() for single operations. 
-        Can be used in transaction using `transaction()` manager.
+
 
         Args:
             query (str): SQL query to execute on SQLite3 DB
@@ -163,8 +153,6 @@ class ConnectionManager:
     
     def executemany(self, query : str, args : Sequence[Any]) -> None:
         """
-        Shortcut to connect() -> executemany() -> commit() for single operations. 
-        Can be used in transaction using `transaction()` manager.
 
         Args:
             query (str): SQL query to execute on SQLite3 DB
@@ -173,101 +161,117 @@ class ConnectionManager:
         return self._execute(query, args, method="executemany")
 
 
+    def fetchall(self, query : str, *args : SqlValue) -> list[FetchRow]:
+        """
+        Fetch all rows based on `query`
+
+        Args:
+            query (str): SQL query
+            args (tuple[SqlValue, ...]): Arguments to the execution
+
+        Returns:
+            rows (list[FetchRow]): list of rows
+        """
+        return self._fetch(query, args, "fetchall")
+
+
+    def fetchmany(self, query : str, *args : SqlValue, size : int = 1) -> list[FetchRow]:
+        """
+        Fetch first `size` rows based on `query`
+
+        Args:
+            query (str): SQL query
+            args (tuple[SqlValue, ...]): Arguments to the execution
+            size (int): Number of rows to return
+
+        Returns:
+            rows (list[FetchRow]): list of first `size` rows
+        """
+        return self._fetch(query, args, "fetchmany", size)
+
+
+    def fetchone(self, query : str, *args : SqlValue) -> FetchRow | None:
+        """
+        Fetch first row based on `query`
+
+        Args:
+            query (str): SQL query
+            args (tuple[SqlValue, ...]): Arguments to the execution
+
+        Returns:
+            row (FetchRow | None): Single row
+        """
+        return self._fetch(query, args, "fetchone")
+
+
     def in_transaction(self) -> bool:
-        """ Returns True if instance is in transaction """
-        return hasattr(self, "_trans") and hasattr(self, "_trans_cursor")
+        return self._conn is not None and self._conn.in_transaction
 
 
-    def connect(self) -> sqlite3.Connection:
-        """ Shortcut to sqlite3 connection context manager """
-        return sqlite3.connect(self.database, **self.connection_params)
-    
-
-    def open(self) -> None:
-        """ Opens unmanaged transaction """
-        if self.in_transaction():
-            raise NestedTransactionError("Can't re-open existing connection")
-        
-        self._trans = self.connect()
-        self._trans_cursor = self._trans.cursor()
-
-    
     def close(self) -> None:
-        """ Closes unmanaged transaction """
-        if not self.in_transaction():
-            return
+        self._conn.close()
+
+
+
+class ConnectionManager(BasicConnectionManager):
+    """ 
+    Connection manager for sqlite3 
+    
+    Args:
+
+        database (str): database filename to connect to. If `":memory:"` is passed, then database will be set in memory.
+        **connection_params: Params to create connection with. Reference: https://docs.python.org/3/library/sqlite3.html#sqlite3.connect
+    """
+
+    def __init__(
+            self, 
+            database : str | Path | Literal[":memory:"], 
+            **connection_params
+        ) -> None:
         
-        if self._is_managed_transaction:
-            raise TransactionError("Can't manually close managed transaction")
+        if "autocommit" in connection_params:
+            raise SqlEngineError("`autocommit` is managed by sqlengine; use `table.transaction()`")
         
-        try:
-            self._trans_cursor.close()
-            self._trans.close()
-        except sqlite3.ProgrammingError as e:
-            raise TransactionError("Can't close connection properly") from e
-        finally:
-            del(self._trans_cursor)
-            del(self._trans)
+        super().__init__(database)
+        
+        self.connection_params = connection_params
+        self._conn = sqlite3.connect(database, **connection_params)
+        
+        weakref.finalize(self, self._conn.close)
+
+
+    def _write(self, query, args, method) -> None:
+        with self._conn:
+            super()._write(query, args, method)
+
+
+    def transaction(self, autocommit: bool = True) -> "TransactionManager":
+        return TransactionManager(self.database, autocommit, **self.connection_params)
+
+
+class TransactionManager(BasicConnectionManager):
+    """ Its own connection holding one transaction; committed on clean exit, otherwise discarded """
+
+    def __init__(self, database: str | Path, autocommit: bool = True, **connection_params) -> None:
+        super().__init__(database)
+        self.autocommit = autocommit
+        self._conn = sqlite3.connect(database, **connection_params)
+        self._conn.execute("BEGIN IMMEDIATE")
 
 
     def commit(self) -> None:
-        if not self.in_transaction():
-            raise OutsideTransactionError("Can't commit outside transaction mode")
-        
-        self._trans.commit()
+        self._conn.commit()
 
 
     def rollback(self) -> None:
-        if not self.in_transaction():
-            raise OutsideTransactionError("Can't rollback outside transaction mode")
-        
-        self._trans.rollback()
-    
-    
-    @contextmanager
-    def transaction(self, autocommit : bool = True):
-        """ 
-        Creates context manager to use class methods in transaction
+        self._conn.rollback()
 
-        Args:
-            autocommit (bool): If `True`, will commit changes at the end of transaction
-        """
-        
-        self.open()
-        self._is_managed_transaction = True
-        logger.debug(f"{self.database}: Transaction started")
-        
+
+    def __exit__(self, exc_type, exc_val, exc_tb) -> None:
         try:
-            yield
-
-        except Exception as e:
-            logger.error(f"{self.database}: Error while in transaction: {e}")
-            logger.debug(e, exc_info=True)
-            self._trans.rollback()
-            raise e
-        
-        else:
-            if autocommit:
-                self._trans.commit()
-
+            if exc_val is not None:
+                exc_val.add_note(f"Transaction on {self.database} was rolled back")
+            elif self.autocommit:
+                self.commit()
         finally:
-            self._is_managed_transaction = False
             self.close()
-            logger.debug(f"{self.database}: Transaction finished")
-    
-    
-    @property
-    def tx_conn(self) -> sqlite3.Connection:
-        """ Gives access to connection while in transaction """
-        if not self.in_transaction():
-            raise OutsideTransactionError("`tx_conn` is not available outside the transaction mode")
-        return self._trans
-    
-    
-    @property
-    def tx_cursor(self) -> sqlite3.Cursor:
-        """ Gives access to connection cursor while in transaction """
-        if not self.in_transaction():
-            raise OutsideTransactionError("`tx_cursor` is not available outside the transaction mode")
-        return self._trans_cursor
-

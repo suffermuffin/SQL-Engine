@@ -3,7 +3,7 @@ from typing import Literal, Self
 from sqlengine.exceptions import SqlEngineError
 
 from sqlengine._common import sqlgen as sql
-from sqlengine._common.connection import ConnectionManager
+from sqlengine._common.connection import ConnectionManager, TransactionManager, BasicConnectionManager
 from sqlengine._common.fetch import Fetch
 from sqlengine._common.types import SqlValue, Schema
 from sqlengine._common import SelectQuery
@@ -14,7 +14,7 @@ from .statement import StatementBare
 
 class SelectBare[T, *Ts](StatementBare, BasicSelect):
 
-    def __init__(self, connection : ConnectionManager, tableschema : Schema) -> None:
+    def __init__(self, connection : BasicConnectionManager, tableschema : Schema) -> None:
         super().__init__(connection, tableschema)
         
         self._columns   : list[str] = []
@@ -96,7 +96,6 @@ class SelectBare[T, *Ts](StatementBare, BasicSelect):
 
 
     def _build(self, where_clause : str, *args : SqlValue) -> tuple[str, tuple[SqlValue, ...]]:
-        # TODO: replace with query builder
         builder = SelectQuery(self._tableschema["tablename"])
         builder\
             .set_cols(self._columns)\

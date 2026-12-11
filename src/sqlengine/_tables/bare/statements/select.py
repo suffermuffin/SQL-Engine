@@ -1,9 +1,8 @@
-from typing import Literal, Self
+from typing import Literal, Self, Any
 
 from sqlengine.exceptions import SqlEngineError
 
-from sqlengine._common import sqlgen as sql
-from sqlengine._common.connection import ConnectionManager, TransactionManager, BasicConnectionManager
+from sqlengine._common.connection import BasicConnectionManager
 from sqlengine._common.fetch import Fetch
 from sqlengine._common.types import SqlValue, Schema
 from sqlengine._common import SelectQuery
@@ -12,37 +11,39 @@ from sqlengine._tables.base import BasicSelect
 from .statement import StatementBare
 
 
-class SelectBare[T, *Ts](StatementBare, BasicSelect):
+class SelectBare[T, *Ts](StatementBare, BasicSelect[T, *Ts]):
 
     def __init__(self, connection : BasicConnectionManager, tableschema : Schema) -> None:
         super().__init__(connection, tableschema)
         
-        self._columns   : list[str] = []
-        # self._order_by  : list[str] = []
-        self._order     : list[tuple[str, bool]] = []
-        self._group_by  : list[str] = []
-        self._aggregate : str | None = None
-        self._limit : tuple[int, int | None] | None = None
+        self._columns   : list[str]                     = []
+        self._order     : list[tuple[str, bool]]        = []
+        self._group_by  : list[str]                     = []
+        self._aggregate : str | None                    = None
+        self._limit     : tuple[int, int | None] | None = None
 
 
-    def __call__(self, *columns : str) -> Self:
+    def __call__(self, *columns : str) -> "SelectBare":
         """ Shortcut to columns selector """
         return self.columns(*columns)
     
 
-    def columns(self, *columns : str) -> Self:
+    def columns(self, *columns : str) -> "SelectBare":
         """ Columns selector """
         self._columns.extend(columns)
         return self
     
     
-    def aggregate(self, by : Literal['COUNT', 'SUM', 'AVG', 'MIN', 'MAX']) -> Self:
+    def aggregate(self, by : Literal['COUNT', 'SUM', 'AVG', 'MIN', 'MAX']) -> "SelectBare":
         """ Aggregate by provided method """
         if self._aggregate:
             raise SqlEngineError("Can't aggregate columns multiple times")
         
         self._aggregate = by
         return self
+
+    def custom_query(self, query: str, *args) -> "SelectBare":
+        return super().custom_query(query, *args)
 
     
     def order_by(self, column : str, ascending : bool = True) -> Self:
@@ -80,19 +81,7 @@ class SelectBare[T, *Ts](StatementBare, BasicSelect):
         ```
         """
         query, args = self.build()
-        return Fetch(query, *args, connection_manager=self._connection)
-
-
-    def __build(self):
-        builder = SelectQuery(self._tableschema["tablename"])
-        builder\
-            .set_cols(self._columns)\
-            .set_where(self.where.build())\
-            .set_group_by(self._group_by)\
-            .set_order(self._order)\
-            .set_limit(self._limit)
-
-        return builder.get_query()
+        return Fetch[T, *Ts](query, *args, connection_manager=self._connection)
 
 
     def _build(self, where_clause : str, *args : SqlValue) -> tuple[str, tuple[SqlValue, ...]]:

@@ -5,14 +5,14 @@ from sqlengine.exceptions import SqlEngineError
 from sqlengine._common.types import SqlValue
 from sqlengine._common import sqlgen as sql
 from sqlengine._common.types import SqlValue, Schema
-from sqlengine._common.connection import ConnectionManager
+from sqlengine._common.connection import BasicConnectionManager
 
 from .statement import MutationalStatementBare
 
 
 class UpdateBare(MutationalStatementBare):
 
-    def __init__(self, connection : ConnectionManager, tableschema : Schema) -> None:
+    def __init__(self, connection : BasicConnectionManager, tableschema : Schema) -> None:
         super().__init__(connection, tableschema)
         self._set_clauses : list[str] = []
         self._set_args    : list[SqlValue] = []

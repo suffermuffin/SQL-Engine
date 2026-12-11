@@ -1,97 +1,55 @@
-import logging
 import os
-import sqlite3
-
-from pathlib import Path
+from collections.abc import Generator
 from contextlib import contextmanager
 
-from .._tables.bare import SqlTableMixinBare
-from .._common  import ConnectionManager
-from ..exceptions import NestedTransactionError
+from .._tables.base import BasicMixin
+from .._common.connection import ConnectionManager, TransactionManager
+from ..exceptions import NestedTransactionError, SqlEngineError
 
 
-logger = logging.getLogger("sqlengine")
-logger.setLevel(os.getenv("SQL_ENGINE_LOG_LEVEL", "WARNING").upper())
+def _db_key(table: BasicMixin) -> object:
+    """ Identifies the database a table lives in """
+    if table.database == ":memory:":
+        return id(table._connection_manager)
+    return os.path.realpath(table.database)
 
 
 @contextmanager
-def shared_connection(*args : SqlTableMixinBare, autocommit : bool = True, **connection_params):
+def shared_transaction(*tables: BasicMixin, autocommit: bool = True) -> Generator[TransactionManager]:
     """
-    Creates shared connection across one or more databases for multiple tables by
-    manipulating their transaction attributes
+    Run operations on several tables of one database in a single transaction.
 
     Args:
-        *args (SqlTableMixin): tuple of instances of table classes inherited from `SqlTableMixin`
-        autocommit (bool): If `True`, will commit changes at the end of transaction
-        **connection_params (dict): Params to create connections with. This argument will be shared
-            across different connections. Reference: https://docs.python.org/3/library/sqlite3.html#sqlite3.connect
-    
-    Example:
-
-    ```python
-    from sqlengine.utils import shared_connection
-    with shared_connection(table1, table2, **table1.connection_params):
-        for (id1,), (id2, temp) in zip(table1.select("ID").limit(20), table2.select("ID", "Temperature").limit(20)):
-            if id1 == id2:
-                table.update.where.eq("ID", id2).then.set("Salary", temp).execute()
-    ```
+        *tables: tables to include; they must live in the same database
+        autocommit: commit at the end of the block (otherwise discard)
     """
 
-    tables_in_trans = [
-        str(table) for table in args if table.in_transaction()
-    ]
-    
-    if tables_in_trans:
-        raise NestedTransactionError(f"Tables {tables_in_trans} are already in transaction")
-    
-    unique_databases = set(table.database for table in args)
-    database_map : dict[str | Path, list[ConnectionManager]] = {}
-    
-    for db in unique_databases:
-        database_map[db] = [table.connection for table in args if table.database == db]
+    if not tables:
+        raise ValueError("Pass at least one table")
 
-    connections : list[sqlite3.Connection] = []
+    if len({_db_key(t) for t in tables}) > 1:
+        raise SqlEngineError(
+            "All tables must be in the same database: "
+            "SQLite can't commit a transaction atomically across database files"
+        )
 
-    for database, con_managers in database_map.items():
-        
-        con = sqlite3.connect(database, **connection_params)
-        connections.append(con)
-        
-        for con_man in con_managers:
-            table_cur = con.cursor()
-            setattr(con_man, "_trans", con)
-            setattr(con_man, "_trans_cursor", table_cur)
-            con_man._is_managed_transaction = True
+    owners = [t._connection_manager for t in tables]
+    busy = [str(t) for t, m in zip(tables, owners) if not isinstance(m, ConnectionManager)]
 
-    logger.debug(f"Starting shared transaction across {len(database_map)} databases")
+    if busy:
+        raise NestedTransactionError(f"Tables {busy} are already in a transaction")
+
+    params = dict(owners[0].params)
+    params["detect_types"] = 0
     
-    try:
-        yield
-    
-    except Exception as e:
-        logger.error(f"Error while in shared transaction: {e}")
-        logger.debug(e, exc_info=True)
-        
-        for con in connections:
-            con.rollback()
-        
-        raise e
-    
-    else:
-        if autocommit:
-            for con in connections:
-                con.commit()
-    
-    finally:
-        
-        for table in args:
-            con_man = table.connection
-            con_man._is_managed_transaction = False
-            con_man._trans_cursor.close()
-            delattr(con_man, "_trans_cursor")
-            delattr(con_man, "_trans")
-        
-        for con in connections:
-            con.close()
-        
-        logger.debug("Shared transaction finished")
+    for m in owners:
+        params["detect_types"] |= m.params.get("detect_types", 0)
+
+    with TransactionManager(tables[0].database, autocommit, **params) as tx:
+        for t in tables:
+            t._connection_manager = tx
+        try:
+            yield tx
+        finally:
+            for t, own in zip(tables, owners):
+                t._connection_manager = own

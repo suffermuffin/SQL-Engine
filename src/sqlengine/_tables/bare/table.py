@@ -184,7 +184,7 @@ class SqlTableMixinBare[T : SqlValue, *Ts](BasicMixin[T, *Ts]):
     
 
     @property
-    def select(self) -> SelectBare[Any, *tuple[Any, ...]]:
+    def select(self) -> SelectBare[T, *Ts]:
         """ 
         SELECT statement builder and fetcher
 

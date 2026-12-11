@@ -1,6 +1,6 @@
 import sqlite3
 
-from typing import Any, Iterator, cast, overload
+from typing import Iterator, cast, overload
 
 from sqlengine.exceptions import TableIndexError
 
@@ -169,7 +169,7 @@ class Fetch[T, *Ts]:
 
     def _repr_html_(self) -> str | None:
         """
-        Jupyter representation: first 25 rows of the query as a table. 
+        Jupyter representation: first 15 rows of the query as a table. 
         Column headers are named as SQLite reports them for this query
         """
         limit = 16
@@ -180,6 +180,3 @@ class Fetch[T, *Ts]:
 
         return to_html(columns, repr_rows, limit=limit-1)
 
-
-type AnyFetch = Fetch[Any, *tuple[Any, ...]]
-""" Fetch with unknown column types, e.g. when columns are selected by name strings """

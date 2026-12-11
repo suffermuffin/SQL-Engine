@@ -75,7 +75,7 @@ def copy_table_to_mem[T : "SqlTableMixinTyped"](source : T) -> T:
     source_db = source.database
     tablename = source.tablename
 
-    conman = ConnectionManager(":memory:", **source.connection_params)
+    conman = ConnectionManager(":memory:", **source.connection.params)
     
     conman.execute(f"ATTACH DATABASE '{source_db}' AS disk_db")
     

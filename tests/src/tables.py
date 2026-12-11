@@ -35,7 +35,7 @@ class Employees(SqlTableMixinBare):
     position : str
 
 
-class Coordinates(SqlTableMixinBare):
+class Coordinates(SqlTableMixinBare[int, str | None, Point, float]):
 
     __primary__   = ["ID"]
 

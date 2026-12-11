@@ -2,6 +2,7 @@ import sqlite3
 import logging
 import os
 import weakref
+import uuid
 
 from typing import overload
 from typing import (
@@ -33,9 +34,19 @@ class BasicConnectionManager(ABC):
     """ Shared read and write plumbing over a connection the subclass owns """
 
     _conn: sqlite3.Connection
+    
+    def __init__(
+            self, 
+            database : str | Path | Literal[":memory:"], 
+            **params
+        ) -> None:
 
-    def __init__(self, database: str | Path) -> None:
+        if "autocommit" in params:
+            raise SqlEngineError("`autocommit` is managed by sqlengine; use `table.transaction()`")
+        
         self.database = database
+        self.params = params
+
 
     @property
     def conn(self) -> sqlite3.Connection:
@@ -203,7 +214,7 @@ class BasicConnectionManager(ABC):
         """
         return self._fetch(query, args, "fetchone")
 
-
+    @abstractmethod
     def in_transaction(self) -> bool:
         return self._conn is not None and self._conn.in_transaction
 
@@ -226,17 +237,20 @@ class ConnectionManager(BasicConnectionManager):
     def __init__(
             self, 
             database : str | Path | Literal[":memory:"], 
-            **connection_params
+            **params
         ) -> None:
+
+        if database == ":memory:":
+            database = f"file:/sqlengine-{uuid.uuid4().hex}?vfs=memdb"
+            params = params.copy()
+            params["uri"] = True
         
-        if "autocommit" in connection_params:
-            raise SqlEngineError("`autocommit` is managed by sqlengine; use `table.transaction()`")
-        
-        super().__init__(database)
-        
-        self.connection_params = connection_params
-        self._conn = sqlite3.connect(database, **connection_params)
-        
+        super().__init__(database, **params)
+        self.open()
+
+    def open(self):
+        """ Creates new conn property in place """
+        self._conn = sqlite3.connect(self.database, **self.params)
         weakref.finalize(self, self._conn.close)
 
 
@@ -246,16 +260,20 @@ class ConnectionManager(BasicConnectionManager):
 
 
     def transaction(self, autocommit: bool = True) -> "TransactionManager":
-        return TransactionManager(self.database, autocommit, **self.connection_params)
+        return TransactionManager(self.database, autocommit, **self.params)
+
+
+    def in_transaction(self) -> bool:
+        return False
 
 
 class TransactionManager(BasicConnectionManager):
     """ Its own connection holding one transaction; committed on clean exit, otherwise discarded """
 
-    def __init__(self, database: str | Path, autocommit: bool = True, **connection_params) -> None:
-        super().__init__(database)
+    def __init__(self, database: str | Path, autocommit: bool = True, **params) -> None:
+        super().__init__(database, **params)
         self.autocommit = autocommit
-        self._conn = sqlite3.connect(database, **connection_params)
+        self._conn = sqlite3.connect(self.database, **self.params)
         self._conn.execute("BEGIN IMMEDIATE")
 
 
@@ -266,6 +284,17 @@ class TransactionManager(BasicConnectionManager):
     def rollback(self) -> None:
         self._conn.rollback()
 
+    
+    def in_transaction(self) -> bool:
+        return True
+
+
+    def close(self) -> None:
+        raise TransactionError(
+            "A transaction's connection can't be closed manually; "
+            "it closes when the `with` block ends. Use rollback() to discard changes."
+        )
+
 
     def __exit__(self, exc_type, exc_val, exc_tb) -> None:
         try:
@@ -274,4 +303,4 @@ class TransactionManager(BasicConnectionManager):
             elif self.autocommit:
                 self.commit()
         finally:
-            self.close()
+            super().close()

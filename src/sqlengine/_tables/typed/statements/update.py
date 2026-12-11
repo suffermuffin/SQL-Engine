@@ -1,7 +1,7 @@
 from typing import Self
 
 from sqlengine._common import sqlgen as sql
-from sqlengine._common.connection import ConnectionManager
+from sqlengine._common.connection import BasicConnectionManager
 from sqlengine._common.types import Schema, SqlValue
 from sqlengine.exceptions import SqlEngineError
 
@@ -11,7 +11,7 @@ from ..clause import Compare, Check
 
 class UpdateTyped(MutationalStatementTyped):
 
-    def __init__(self, connection: ConnectionManager, tableschema: Schema) -> None:
+    def __init__(self, connection: BasicConnectionManager, tableschema: Schema) -> None:
         super().__init__(connection, tableschema)
         self._setters = ()
 

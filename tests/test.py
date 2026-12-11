@@ -1,6 +1,5 @@
 import unittest
 
-import sqlite3
 import os
 import logging
 import sys
@@ -133,8 +132,6 @@ class TestSqlTable(unittest.TestCase):
                 self.assertEqual(len(re_row), len(or_row))
                 for val_re, val_or in zip(re_row, or_row):
                     self.assertEqual(val_re, val_or)
-        
-
 
 
     def test_schema(self):

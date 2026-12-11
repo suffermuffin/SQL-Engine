@@ -24,7 +24,7 @@ class Point:
         return (self.x == value.x) and (self.y == value.y)
 
 
-class Employees(SqlTableMixinBare):
+class Employees(SqlTableMixinBare[int, str, str | None, float, str]):
 
     __tablename__ = "MyDB"
 

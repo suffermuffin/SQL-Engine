@@ -1,4 +1,4 @@
-from typing import Literal, Self, Any
+from typing import Literal, Self
 
 from sqlengine.exceptions import SqlEngineError
 

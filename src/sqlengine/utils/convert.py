@@ -1,11 +1,15 @@
 import csv
+import sqlite3
+
 from typing import Generator
 
 from .._tables.bare import SqlTableMixinBare
 from .._tables.bare.statements import SelectBare as Select
 from .._tables.bare.clause import Where
 from .._common.types import SqlValue
+from .._common.connection import ConnectionManager
 from ..exceptions import OutsideTransactionError, SqlEngineError
+from .._tables.base import BasicMixin
 
 
 def _get_select(builder : Select | Where[Select] | SqlTableMixinBare) -> Select:
@@ -129,3 +133,35 @@ def to_dicts_stream(
 
     for rows in builder.fetch.itermany(batch_size):
         yield [dict(zip(columns, row)) for row in rows]
+
+
+def copy_table_to_mem[T: BasicMixin](source: T) -> T:
+
+    if not source.exists():
+        raise ValueError(source.tablename)
+
+    mem = ConnectionManager(":memory:", **source.connection.params)
+    src = sqlite3.connect(source.database, uri=True)
+    
+    try:
+        (ddl,) = src.execute(
+            "SELECT sql FROM sqlite_master WHERE type='table' AND name=?", (source.tablename,)
+        ).fetchone()
+
+        index_ddls = [
+            sql for (sql,) in src.execute(
+                "SELECT sql FROM sqlite_master WHERE type='index' AND tbl_name=? AND sql IS NOT NULL",
+                (source.tablename,),
+            )
+        ]
+
+        mem.execute(ddl)
+        src.execute("ATTACH DATABASE ? AS mem", (mem.database,))
+        with src:
+            src.execute(f"INSERT INTO mem.{source.tablename} SELECT * FROM main.{source.tablename}")
+        for sql in index_ddls:
+            mem.execute(sql)
+    finally:
+        src.close()
+
+    return source._from_manager(mem)

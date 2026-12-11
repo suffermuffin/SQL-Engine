@@ -66,34 +66,3 @@ def register_custom_types(columns : Sequence[Column]):
 
     return needs_detect
 
-
-def copy_table_to_mem[T : "SqlTableMixinTyped"](source : T) -> T:
-
-    if not source.exists():
-        raise ValueError
-
-    source_db = source.database
-    tablename = source.tablename
-
-    conman = ConnectionManager(":memory:", **source.connection.params)
-    
-    conman.execute(f"ATTACH DATABASE '{source_db}' AS disk_db")
-    
-    create_table_sql = conman.fetchone(f"SELECT sql FROM disk_db.sqlite_master WHERE type='table' AND name='{tablename}'")
-    
-    assert create_table_sql
-
-    create_table_sql = create_table_sql[0]
-    
-    conman.execute(create_table_sql)
-    conman.execute(f"INSERT INTO main.{tablename} SELECT * FROM disk_db.{tablename}")
-
-    rows = conman.fetchall(
-        f"SELECT sql FROM disk_db.sqlite_master WHERE type='index' AND tbl_name='{tablename}' AND sql IS NOT NULL"
-    )
-
-    for row in rows:
-        conman.execute(row[0])
-
-    new_inst = source._from_manager(conman)
-    return new_inst

@@ -4,7 +4,7 @@ from typing import Iterator, cast, overload
 
 from sqlengine.exceptions import TableIndexError
 
-from .connection import BasicConnectionManager
+from .._db.connection import BasicManager
 from .types import SqlValue
 from .repr  import to_html
 
@@ -25,7 +25,7 @@ class Fetch[T, *Ts]:
             self,
             query : str,
             *args : SqlValue,
-            connection_manager : BasicConnectionManager,
+            connection_manager : BasicManager,
         ) -> None:
 
         self._query = query

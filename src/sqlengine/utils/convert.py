@@ -7,7 +7,7 @@ from .._tables.bare import SqlTableMixinBare
 from .._tables.bare.statements import SelectBare as Select
 from .._tables.bare.clause import Where
 from .._common.types import SqlValue
-from .._common.connection import ConnectionManager
+from .._db.connection import ConnectionManager
 from ..exceptions import OutsideTransactionError, SqlEngineError
 from .._tables.base import BasicMixin
 

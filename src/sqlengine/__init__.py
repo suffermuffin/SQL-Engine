@@ -1,8 +1,8 @@
-from ._common import sqlgen, ConnectionManager
-from ._common.types import Schema, register_type
+from ._common import sqlgen
+from ._common.types import register_type
 
 __author__  = "suffermuffin"
 
 __all__ = [
-    "sqlgen", "Schema", "ConnectionManager", "register_type",
+    "sqlgen", "register_type",
 ]

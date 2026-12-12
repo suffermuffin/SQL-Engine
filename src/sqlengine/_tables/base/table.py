@@ -8,10 +8,11 @@ from typing  import Sequence, Literal, Self
 from pathlib import Path
 
 from sqlengine.exceptions import SqlEngineWarning, SqlEngineError, NestedTransactionError
-from sqlengine._common.types import Schema
+from sqlengine._core.schema import Schema
 
-from sqlengine._common import ConnectionManager, to_html
-from sqlengine._common.connection import BasicConnectionManager, TransactionManager
+from sqlengine._common import to_html
+
+from sqlengine._db.connection import ConnectionManager, BasicManager, TransactionManager
 from sqlengine._common import sqlgen as sql
 
 from .statements import BasicSelect, BasicStatement
@@ -41,7 +42,8 @@ class BasicMixin[T, *Ts](ABC):
             database, **self._merge_params(connection_params)
         )
 
-        self.spawn()
+        if create:
+            self.spawn()
 
     
     @classmethod
@@ -64,15 +66,6 @@ class BasicMixin[T, *Ts](ABC):
             )
 
         return params
-
-
-    def __enter__(self) -> Self:
-        self._connection_manager.__enter__()
-        return self
-
-
-    def __exit__(self, exc_type, exc_val, exc_tb) -> None:
-        self._connection_manager.__exit__(exc_type, exc_val, exc_tb)
 
 
     def _repr_html_(self) -> str | None:
@@ -252,7 +245,7 @@ class BasicMixin[T, *Ts](ABC):
 
 
     @classmethod
-    def _from_manager(cls, manager: BasicConnectionManager, *, source=None) -> Self:
+    def _from_manager(cls, manager: BasicManager, *, source=None) -> Self:
         obj = cls.__new__(cls)
         obj.database = manager.database
         obj._connection_manager = manager
@@ -303,7 +296,7 @@ class BasicMixin[T, *Ts](ABC):
     
 
     @property
-    def connection(self) -> BasicConnectionManager:
+    def connection(self) -> BasicManager:
         """ Access connection manager instance """
         return self._connection_manager
     

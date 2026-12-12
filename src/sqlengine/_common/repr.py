@@ -4,16 +4,21 @@ from typing import Sequence
 def to_html(
         columns : Sequence[str], 
         repr_rows : Sequence[Sequence[object]], 
-        limit : int = 25
+        limit : int = 15
     ) -> str:
 
-    tablestyle     = "<table style=\"border-collapse: collapse; font-size: 14px;\">"
-    colstyle       = "<td style=\"border: 1px solid #555; text-align: center;\">{}</td>"
-    cellstyle      = "<td style=\"border: 1px solid #000; text-align: center;\">{}</td>"
-    morestyle      = "<td colspan=\"{}\" style=\"text-align:center;color:#888;font-style:italic;padding:8px;\">... more rows ...</td>"
+    tablestyle = "<table style=\"border-collapse: collapse; font-size: 14px;\">"
+    colstyle   = "<td style=\"border: 1px solid #555; text-align: center;\">{}</td>"
+    cellstyle  = "<td style=\"border: 1px solid #000; text-align: center;\">{}</td>"
+    morestyle  = (
+        "<td colspan=\"{}\" "
+        "style=\"text-align:center;color:#888;"
+        "font-style:italic;padding:8px;\">"
+        "... more rows ...</td>"
+    )
     
-    cols      = [colstyle.format(escape(col)) for col in columns]
-    more      = morestyle.format(len(columns))
+    cols = [colstyle.format(escape(col)) for col in columns]
+    more = morestyle.format(len(columns))
 
     html = [
         tablestyle,

@@ -1,6 +1,6 @@
 import logging
 
-from typing import Any, overload
+from typing import overload
 
 from sqlengine.exceptions import TableIndexError
 from sqlengine._common.types import FetchRow, SqlValue

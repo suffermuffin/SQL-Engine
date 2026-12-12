@@ -2,10 +2,11 @@ from typing import Literal, Self
 
 from sqlengine.exceptions import SqlEngineError
 
-from sqlengine._common.connection import BasicConnectionManager
+from sqlengine._db.connection import BasicManager
 from sqlengine._common.fetch import Fetch
-from sqlengine._common.types import SqlValue, Schema
+from sqlengine._common.types import SqlValue
 from sqlengine._common import SelectQuery
+from sqlengine._core.schema import Schema
 
 from sqlengine._tables.base import BasicSelect
 from .statement import StatementBare
@@ -13,7 +14,7 @@ from .statement import StatementBare
 
 class SelectBare[T, *Ts](StatementBare, BasicSelect[T, *Ts]):
 
-    def __init__(self, connection : BasicConnectionManager, tableschema : Schema) -> None:
+    def __init__(self, connection : BasicManager, tableschema : Schema) -> None:
         super().__init__(connection, tableschema)
         
         self._columns   : list[str]                     = []

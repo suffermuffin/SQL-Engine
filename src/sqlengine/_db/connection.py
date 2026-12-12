@@ -4,25 +4,17 @@ import os
 import weakref
 import uuid
 
-from typing import overload
-from typing import (
-    Literal, 
-    Sequence, 
-    Callable, 
-    Any, 
-    Self
-)
-
-from contextlib import contextmanager
 from pathlib import Path
 from abc import ABC, abstractmethod
+from typing import overload
+from typing import (
+    Literal, Sequence, 
+    Callable, Any, Self
+)
 
 from sqlengine._common.types import SqlValue, SqlRow, FetchRow
 from sqlengine.exceptions import (
-    TransactionError, 
-    NestedTransactionError, 
-    OutsideTransactionError,
-    SqlEngineError
+    TransactionError, SqlEngineError
 )
 
 
@@ -30,27 +22,13 @@ logger = logging.getLogger("sqlengine")
 logger.setLevel(os.getenv("SQL_ENGINE_LOG_LEVEL", "WARNING").upper())
 
 
-class BasicConnectionManager(ABC):
-    """ Shared read and write plumbing over a connection the subclass owns """
+class _ExecutorIO(ABC):
 
-    _conn: sqlite3.Connection
-    
-    def __init__(
-            self, 
-            database : str | Path | Literal[":memory:"], 
-            **params
-        ) -> None:
-
-        if "autocommit" in params:
-            raise SqlEngineError("`autocommit` is managed by sqlengine; use `table.transaction()`")
-        
-        self.database = database
-        self.params = params
-
+    database : str | Path
 
     @property
-    def conn(self) -> sqlite3.Connection:
-        return self._conn
+    @abstractmethod
+    def conn(self) -> sqlite3.Connection: ...
 
 
     def _read[R](self, query, args, read: Callable[[sqlite3.Cursor], R]) -> R:
@@ -63,23 +41,23 @@ class BasicConnectionManager(ABC):
         getattr(self.conn, method)(query, args)
 
 
-    def __enter__(self) -> Self:
-        return self
-
-
-    def __exit__(self, exc_type, exc_val, exc_tb) -> None:
-        self.close()
-
+class SqliteIO(_ExecutorIO, ABC):
 
     @overload
     def _fetch(
-        self, query : str, args : SqlRow, method : Literal["fetchone"]
+        self, 
+        query : str, 
+        args : SqlRow, 
+        method : Literal["fetchone"]
     ) -> FetchRow | None: ...
     @overload
     def _fetch(
-        self, query : str, args : SqlRow, method : Literal["fetchall", "fetchmany"], size : int = 1
+        self, 
+        query : str, 
+        args : SqlRow, 
+        method : Literal["fetchall", "fetchmany"], 
+        size : int = 1
     ) -> list[FetchRow]: ...
-
     def _fetch(
             self, 
             query  : str, 
@@ -87,16 +65,7 @@ class BasicConnectionManager(ABC):
             method : Literal["fetchone", "fetchall", "fetchmany"] = "fetchall",
             size   : int = 1
         ) -> FetchRow | list[FetchRow] | None:
-        """
-        Executes `query` and fetches its rows with the cursor `method`.
-        Can be used in transaction using `transaction()` manager.
 
-        Args:
-            query (str): SQL query
-            args (tuple[SqlValue, ...]): Arguments to the execution
-            method (str): "fetchone", "fetchall" or "fetchmany"
-            size (int): Number of rows to fetch, used only by "fetchmany"
-        """
         def read(cursor : sqlite3.Cursor) -> FetchRow | list[FetchRow] | None:
             if method == "fetchmany":
                 return cursor.fetchmany(size)
@@ -105,25 +74,58 @@ class BasicConnectionManager(ABC):
         return self._read(query, args, read)
 
     @overload    
-    def _execute(self, query : str, args : tuple[SqlValue, ...], method : Literal["execute"]) -> None: ...
+    def _execute(
+        self, 
+        query : str, 
+        args : tuple[SqlValue, ...], 
+        method : Literal["execute"]
+    ) -> None: ...
     @overload
-    def _execute(self, query : str, args : Sequence[SqlRow], method : Literal["executemany"]) -> None: ...
-    
+    def _execute(
+        self, 
+        query : str, 
+        args : Sequence[SqlRow], 
+        method : Literal["executemany"]
+    ) -> None: ...
     def _execute(
             self, 
             query  : str,
             args   : tuple[SqlValue, ...] | Sequence[SqlRow] = (),
-            method : Literal["execute", "executemany"]       = "execute"
-        ) -> None: 
-        """
-
-        Args:
-            query (str): SQL query to execute on SQLite3 DB
-            *args (Any): Arguments to the execution
-            method (str): "execute" or "executemany"
-        """
+            method : Literal["execute", "executemany"] = "execute"
+        ) -> None:
         self._write(query, args, method)
+
+
+class BasicManager(SqliteIO, ABC):
+    """ Base class for connection managers """
+    
+    _conn: sqlite3.Connection
+    
+    def __init__(
+            self, database : str | Path | Literal[":memory:"], **params
+        ) -> None:
+
+        if "autocommit" in params:
+            raise SqlEngineError(
+                "`autocommit` is managed by the module. Use `transaction` method."
+            )
         
+        self.database = database
+        self.params = params
+
+
+    @abstractmethod
+    def in_transaction(self) -> bool:
+        """ Returns `True` if connection is in transaction """
+
+
+    def __enter__(self) -> Self:
+        return self
+
+
+    def __exit__(self, exc_type, exc_val, exc_tb) -> None:
+        self.close()
+
 
     def _fetch_described(
             self, 
@@ -153,7 +155,7 @@ class BasicConnectionManager(ABC):
 
     def execute(self, query : str, *args) -> None:
         """
-
+        Execute query on the current connection
 
         Args:
             query (str): SQL query to execute on SQLite3 DB
@@ -164,6 +166,7 @@ class BasicConnectionManager(ABC):
     
     def executemany(self, query : str, args : Sequence[Any]) -> None:
         """
+        Execute query on the current connection for multiple rows
 
         Args:
             query (str): SQL query to execute on SQLite3 DB
@@ -214,30 +217,33 @@ class BasicConnectionManager(ABC):
         """
         return self._fetch(query, args, "fetchone")
 
-    @abstractmethod
-    def in_transaction(self) -> bool:
-        return self._conn is not None and self._conn.in_transaction
-
 
     def close(self) -> None:
+        """ Closes current connection """
         self._conn.close()
+    
+    
+    @property
+    def conn(self) -> sqlite3.Connection:
+        return self._conn
 
 
-
-class ConnectionManager(BasicConnectionManager):
+class ConnectionManager(BasicManager):
     """ 
-    Connection manager for sqlite3 
+    Outside transaction connection manager for sqlite3. 
+    Every query is commited on execute.
     
     Args:
-
-        database (str): database filename to connect to. If `":memory:"` is passed, then database will be set in memory.
-        **connection_params: Params to create connection with. Reference: https://docs.python.org/3/library/sqlite3.html#sqlite3.connect
+        database (str | Path): 
+            database filename to connect to. 
+            If `":memory:"` is passed, then database will be set in memory.
+        **params (**kwargs):
+            Params to create connection with. 
+            Reference: https://docs.python.org/3/library/sqlite3.html#sqlite3.connect
     """
 
     def __init__(
-            self, 
-            database : str | Path | Literal[":memory:"], 
-            **params
+            self, database : str | Path | Literal[":memory:"], **params
         ) -> None:
 
         if database == ":memory:":
@@ -247,6 +253,7 @@ class ConnectionManager(BasicConnectionManager):
         
         super().__init__(database, **params)
         self.open()
+
 
     def open(self):
         """ Creates new conn property in place """
@@ -267,8 +274,13 @@ class ConnectionManager(BasicConnectionManager):
         return False
 
 
-class TransactionManager(BasicConnectionManager):
-    """ Its own connection holding one transaction; committed on clean exit, otherwise discarded """
+class TransactionManager(BasicManager):
+    """ 
+    Transaction connection manager for sqlite3. 
+    Its own connection holding one transaction. 
+    Commits only on clean exit (in case of `autocommit = True`) 
+    and manual `commit` method calls. 
+    """
 
     def __init__(self, database: str | Path, autocommit: bool = True, **params) -> None:
         super().__init__(database, **params)
@@ -278,10 +290,12 @@ class TransactionManager(BasicConnectionManager):
 
 
     def commit(self) -> None:
+        """ Commit current transaction """
         self._conn.commit()
 
 
     def rollback(self) -> None:
+        """ Rollback current transaction """
         self._conn.rollback()
 
     

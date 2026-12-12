@@ -2,8 +2,9 @@ from typing import Self
 from abc    import ABC, abstractmethod
 
 from sqlengine._tables.base.statements import BasicStatement
-from sqlengine._common.connection import BasicConnectionManager
-from sqlengine._common.types import SqlValue, Schema
+from sqlengine._db.connection import BasicManager
+from sqlengine._common.types import SqlValue
+from sqlengine.schema import Schema
 
 from ..clause import Where
 
@@ -13,7 +14,7 @@ class StatementBare(BasicStatement, ABC):
     Statement object that helps you build queries and execute them
     """
 
-    def __init__(self, connection : BasicConnectionManager, tableschema : Schema) -> None:
+    def __init__(self, connection : BasicManager, tableschema : Schema) -> None:
         super().__init__(connection, tableschema)
         
         self._where = Where(self)

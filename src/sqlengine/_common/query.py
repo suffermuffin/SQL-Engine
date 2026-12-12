@@ -57,6 +57,7 @@ class SelectQuery:
         self._limit = limit
         return self
 
+
     @property
     def sorted_args(self):
         "where -> limit"
@@ -71,7 +72,7 @@ class SelectQuery:
         else:
             columns = format_list([col for col in self._columns], brackets=False)
         
-        if not self._aggregate: # useless API, TODO remove
+        if not self._aggregate:
             return f"{expression} {columns}"
 
         return f"{expression} {self._aggregate}({columns})"

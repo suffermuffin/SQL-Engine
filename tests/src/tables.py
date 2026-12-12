@@ -1,5 +1,5 @@
 from sqlengine.baretable import SqlTableMixinBare, Primary
-from sqlengine import Schema
+from sqlengine.schema import Schema
 
 
 class Point:

@@ -1,7 +1,8 @@
 from typing import Self, Any
 
-from sqlengine._common.types import Schema, SqlValue
-from sqlengine._common.connection import BasicConnectionManager
+from sqlengine._common.types import SqlValue
+from sqlengine._core.schema import Schema
+from sqlengine._db.connection import BasicManager
 from sqlengine._common.fetch import Fetch
 from sqlengine._common import SelectQuery
 
@@ -13,7 +14,7 @@ from ...base.statements import BasicSelect
 class SelectTyped[T, *Ts](StatementTyped, BasicSelect[T, *Ts]):
 
     
-    def __init__(self, connection: BasicConnectionManager, tableschema: Schema) -> None:
+    def __init__(self, connection: BasicManager, tableschema: Schema) -> None:
         super().__init__(connection, tableschema)
         self._columns  : tuple[Column[Any], ...]       = ()
         self._group_by : tuple[Column[Any], ...]       = ()

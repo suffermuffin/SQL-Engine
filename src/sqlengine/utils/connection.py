@@ -3,7 +3,7 @@ from collections.abc import Generator
 from contextlib import contextmanager
 
 from .._tables.base import BasicMixin
-from .._common.connection import ConnectionManager, TransactionManager
+from .._db.connection import ConnectionManager, TransactionManager
 from ..exceptions import NestedTransactionError, SqlEngineError
 
 

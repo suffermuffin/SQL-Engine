@@ -1,5 +1,5 @@
-from ._common import sqlgen
-from ._common.types import register_type
+from sqlengine._sql import gen as sqlgen
+from sqlengine._core.types import register_type
 
 __author__  = "suffermuffin"
 

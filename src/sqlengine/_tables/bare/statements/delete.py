@@ -1,6 +1,6 @@
-from sqlengine._common.types import SqlValue
+from sqlengine._core.types import SqlValue
 from sqlengine.exceptions import SqlEngineError
-from sqlengine._common import sqlgen as sql
+from sqlengine._sql import gen as sql
 
 from .statement import MutationalStatementBare
 

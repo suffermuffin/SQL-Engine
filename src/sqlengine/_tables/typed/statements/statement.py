@@ -1,10 +1,10 @@
 from abc import ABC, abstractmethod
 
 from sqlengine._db.connection import BasicManager
-from sqlengine._common.types import SqlValue
+from sqlengine._core.types import SqlValue
 from sqlengine._core.schema import Schema
 
-from ...base.statements import BasicStatement
+from sqlengine._tables.base.statements import BasicStatement
 from ..clause import Clause
 
 

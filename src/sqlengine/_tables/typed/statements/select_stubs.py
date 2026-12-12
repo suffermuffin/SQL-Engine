@@ -1,11 +1,11 @@
 from typing import Any, Self, overload
 
-from sqlengine._common.types import SqlValue
+from sqlengine._core.types import SqlValue
 
 from .select import SelectTyped
 from ..column import Column
 from ..clause import Clause
-from ...bare.statements import SelectBare
+from sqlengine._tables.bare.statements import SelectBare
 
 
 class SelectBuilder[T, *Ts](SelectTyped[T, *Ts]):

@@ -1,6 +1,6 @@
 from typing import Sequence, Iterable
 
-from ..exceptions import SqlEngineError
+from sqlengine.exceptions import SqlEngineError
 
 
 def quote(name : str) -> str:

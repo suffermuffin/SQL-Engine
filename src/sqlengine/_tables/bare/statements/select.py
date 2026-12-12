@@ -3,9 +3,9 @@ from typing import Literal, Self
 from sqlengine.exceptions import SqlEngineError
 
 from sqlengine._db.connection import BasicManager
-from sqlengine._common.fetch import Fetch
-from sqlengine._common.types import SqlValue
-from sqlengine._common import SelectQuery
+from sqlengine._db.fetch import Fetch
+from sqlengine._core.types import SqlValue
+from sqlengine._sql.query import SelectQuery
 from sqlengine._core.schema import Schema
 
 from sqlengine._tables.base import BasicSelect

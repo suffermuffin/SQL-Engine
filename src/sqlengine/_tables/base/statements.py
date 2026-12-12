@@ -3,7 +3,7 @@ from typing import Iterator
 
 from sqlengine._db.connection import BasicManager
 from sqlengine._core.schema import Schema
-from sqlengine._common.fetch import Fetch
+from sqlengine._db.fetch import Fetch
 
 
 class BasicStatement(ABC):

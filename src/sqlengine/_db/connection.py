@@ -12,7 +12,7 @@ from typing import (
     Callable, Any, Self
 )
 
-from sqlengine._common.types import SqlValue, SqlRow, FetchRow
+from sqlengine._core.types import SqlValue, SqlRow, FetchRow
 from sqlengine.exceptions import (
     TransactionError, SqlEngineError
 )

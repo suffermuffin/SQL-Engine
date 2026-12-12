@@ -5,9 +5,9 @@ from typing import Iterable
 from typing import TYPE_CHECKING
 
 from sqlengine.exceptions import TableDeclarationError
-from sqlengine._common.types import Primary
-from sqlengine._common.types import REGISTRY_MAP
-from sqlengine._common.types import (
+from sqlengine._core.types import Primary
+from sqlengine._core.types import REGISTRY_MAP
+from sqlengine._core.types import (
     is_custom_type, register_type, pytype_to_sqltype
 )
 

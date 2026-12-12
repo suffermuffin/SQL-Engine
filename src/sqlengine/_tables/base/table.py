@@ -10,10 +10,10 @@ from pathlib import Path
 from sqlengine.exceptions import SqlEngineWarning, SqlEngineError, NestedTransactionError
 from sqlengine._core.schema import Schema
 
-from sqlengine._common import to_html
+from sqlengine._core.repr import to_html
 
 from sqlengine._db.connection import ConnectionManager, BasicManager, TransactionManager
-from sqlengine._common import sqlgen as sql
+from sqlengine._sql import gen as sql
 
 from .statements import BasicSelect, BasicStatement
 

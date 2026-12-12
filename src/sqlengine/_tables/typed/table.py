@@ -1,4 +1,4 @@
-from sqlengine._common.types import SqlValue
+from sqlengine._core.types import SqlValue
 from ..base.table import BasicMixin
 
 from .column import Column

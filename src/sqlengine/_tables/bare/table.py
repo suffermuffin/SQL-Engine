@@ -3,7 +3,7 @@ import logging
 from typing import overload
 
 from sqlengine.exceptions import TableIndexError
-from sqlengine._common.types import FetchRow, SqlValue
+from sqlengine._core.types import FetchRow, SqlValue
 
 from ._routines import get_dunders, validate_attributes, register_types
 from .statements import SelectBare, UpdateBare, DeleteBare

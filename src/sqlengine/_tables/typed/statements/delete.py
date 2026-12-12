@@ -1,5 +1,5 @@
-from ...._common import sqlgen as sql
-from ....exceptions import SqlEngineError
+from sqlengine._sql import gen as sql
+from sqlengine.exceptions import SqlEngineError
 
 from .statement import MutationalStatementTyped
 

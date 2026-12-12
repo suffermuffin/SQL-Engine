@@ -2,9 +2,9 @@ import os
 from collections.abc import Generator
 from contextlib import contextmanager
 
-from .._tables.base import BasicMixin
-from .._db.connection import ConnectionManager, TransactionManager
-from ..exceptions import NestedTransactionError, SqlEngineError
+from sqlengine._tables.base import BasicMixin
+from sqlengine._db.connection import ConnectionManager, TransactionManager
+from sqlengine.exceptions import NestedTransactionError, SqlEngineError
 
 
 def _db_key(table: BasicMixin) -> object:

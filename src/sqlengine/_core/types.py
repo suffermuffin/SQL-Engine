@@ -2,7 +2,7 @@ import sqlite3
 from typing import Protocol, Self, TypeGuard, TypedDict, Any
 from types import UnionType
 
-from .adapters import BOOL_SQL, REGISTRY_MAP
+from sqlengine._core.adapters import BOOL_SQL, REGISTRY_MAP
 
 class CustomType(Protocol):
     @classmethod

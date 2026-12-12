@@ -3,8 +3,8 @@ from __future__ import annotations
 from typing import Sequence, overload, Literal, Any, Never
 from typing_extensions import deprecated
 
-from sqlengine._common.types import SqlValue, is_custom_type
-from sqlengine._common import sqlgen as sql
+from sqlengine._core.types import SqlValue, is_custom_type
+from sqlengine._sql import gen as sql
 
 from .clause import Check, Compare, Predicated
 

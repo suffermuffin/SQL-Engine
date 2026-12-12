@@ -4,9 +4,9 @@ from typing import Iterator, cast, overload
 
 from sqlengine.exceptions import TableIndexError
 
-from .._db.connection import BasicManager
-from .types import SqlValue
-from .repr  import to_html
+from sqlengine._db.connection import BasicManager
+from sqlengine._core.types import SqlValue
+from sqlengine._core.repr import to_html
 
 
 class Fetch[T, *Ts]:

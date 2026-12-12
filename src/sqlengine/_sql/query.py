@@ -1,7 +1,7 @@
 from typing import Sequence
 
-from sqlengine._common.types import SqlValue
-from sqlengine._common.sqlgen import format_list, quote
+from sqlengine._core.types import SqlValue
+from sqlengine._sql.gen import format_list, quote
 
 
 class SelectQuery:

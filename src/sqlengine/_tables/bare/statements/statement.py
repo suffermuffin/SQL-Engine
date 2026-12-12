@@ -3,8 +3,8 @@ from abc    import ABC, abstractmethod
 
 from sqlengine._tables.base.statements import BasicStatement
 from sqlengine._db.connection import BasicManager
-from sqlengine._common.types import SqlValue
-from sqlengine.schema import Schema
+from sqlengine._core.types import SqlValue
+from sqlengine._core.schema import Schema
 
 from ..clause import Where
 

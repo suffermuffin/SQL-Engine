@@ -1,14 +1,14 @@
 from typing import Self, Any
 
-from sqlengine._common.types import SqlValue
+from sqlengine._core.types import SqlValue
 from sqlengine._core.schema import Schema
 from sqlengine._db.connection import BasicManager
-from sqlengine._common.fetch import Fetch
-from sqlengine._common import SelectQuery
+from sqlengine._db.fetch import Fetch
+from sqlengine._sql.query import SelectQuery
 
 from .statement import StatementTyped
 from ..column import Column
-from ...base.statements import BasicSelect
+from sqlengine._tables.base.statements import BasicSelect
 
 
 class SelectTyped[T, *Ts](StatementTyped, BasicSelect[T, *Ts]):

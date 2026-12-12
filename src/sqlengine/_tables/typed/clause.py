@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 from abc import ABC, abstractmethod
 
-from ..._common.types import SqlValue
+from sqlengine._core.types import SqlValue
 
 if TYPE_CHECKING:
     from .column import Column

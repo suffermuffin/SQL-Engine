@@ -1,5 +1,4 @@
 from sqlengine._types import SqlValue
-from sqlengine._types.adapters import check_register_types
 
 from ..base.table import BasicMixin
 
@@ -13,21 +12,20 @@ from .statements import (
 )
 
 
-class SqlTableMixinTyped[T : SqlValue, *Ts](BasicMixin[T, *Ts]):
+class SqlTableMixinTyped[T : SqlValue, *Ts](BasicMixin[T, *Ts], abstract=True):
 
     __columns__ : tuple[Column, ...]
 
-    def __init_subclass__(cls) -> None:
+    @classmethod
+    def _build_schema(cls) -> None:
         dunders = get_dunders(cls)
-
-        cls.__tablename__ = dunders[0]
-        cls.__columns__   = dunders[1]
-        cls.__colnames__  = dunders[2]
-        cls.__primary__   = dunders[3]
-        cls.__sqltypes__  = dunders[4]
-
-        types = (col.type_ for col in cls.__columns__)
-        cls.__detect_types__ = int(check_register_types(types))
+        cls.__tablename__ = dunders["tablename"]
+        cls.__colnames__  = dunders["colnames"]
+        cls.__primary__   = dunders["primary"]
+        cls.__sqltypes__  = dunders["sqltypes"]
+        cls.__pytypes__   = dunders["pytypes"]
+        cls.__columns__   = dunders["columns"]
+        return None
 
 
     @property

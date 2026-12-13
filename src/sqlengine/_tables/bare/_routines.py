@@ -1,7 +1,7 @@
 import inspect
 
 from typing import get_origin, get_args
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from sqlengine.exceptions import TableDeclarationError
 
@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from .table import SqlTableMixinBare
 
 
-def get_dunders(cls : "type[SqlTableMixinBare]"):
+def get_dunders(cls : "type[SqlTableMixinBare]") -> dict[str, Any]:
 
     annotations = inspect.get_annotations(cls)
     namespace = vars(cls)
@@ -21,9 +21,8 @@ def get_dunders(cls : "type[SqlTableMixinBare]"):
 
     colnames = list(getattr(cls, "__colnames__", []))
     sqltypes = list(getattr(cls, "__sqltypes__", []))
+    pytypes  = list(getattr(cls, "__pytypes__",  []))
     primary  = list(getattr(cls, "__primary__",  []))
-    
-    decl_types = []
 
     for name, type_ in annotations.items():
         if name.startswith("_"):
@@ -38,7 +37,7 @@ def get_dunders(cls : "type[SqlTableMixinBare]"):
         
         if not get_origin(type_) == Primary:
             sqltypes.append(pytype_to_sqltype(type_))
-            decl_types.append(type_)
+            pytypes.append(type_)
             continue
 
         if name in primary:
@@ -55,35 +54,15 @@ def get_dunders(cls : "type[SqlTableMixinBare]"):
             )
 
         sqltypes.append(pytype_to_sqltype(primary_type))
-        decl_types.append(primary_type)
+        pytypes.append(primary_type)
         primary.append(name)
 
-    return (
-        tablename,
-        tuple(colnames),
-        tuple(primary),
-        tuple(sqltypes),
-        tuple(decl_types),
-    )
+    out = {
+        "tablename": tablename,
+        "colnames" : tuple(colnames),
+        "primary"  : tuple(primary),
+        "sqltypes" : tuple(sqltypes),
+        "pytypes"  : tuple(pytypes),
+    }
 
-
-def validate_attributes(cls : "type[SqlTableMixinBare]") -> None:
-
-    if cls.__tablename__.lower() == "table":
-        raise TableDeclarationError(
-            "Can't use 'table' as `__tablename__`. It's a restricted syntax word in sql."
-        )
-
-    n_types, n_cols = len(cls.__sqltypes__), len(cls.__colnames__)
-
-    if not n_types == n_cols:
-        raise TableDeclarationError((f'`__sqltypes__` and `__colnames__`: length mismatch: types = {n_types}, columns = {n_cols}'))
-    
-    wrong_primaries = [
-        prim for prim in cls.__primary__ if
-        prim not in cls.__colnames__
-    ]
-
-    if wrong_primaries:
-        raise TableDeclarationError(f'`__primary__`: Keys {wrong_primaries} can\'t be primaries as they are not declared in __colnames__')
-
+    return out

@@ -4,9 +4,8 @@ from typing import overload
 
 from sqlengine.exceptions import TableIndexError
 from sqlengine._types import FetchRow, SqlValue
-from sqlengine._types.adapters import check_register_types
 
-from ._routines import get_dunders, validate_attributes
+from ._routines import get_dunders
 from .statements import SelectBare, UpdateBare, DeleteBare
 
 from ..base import BasicMixin
@@ -15,7 +14,7 @@ from ..base import BasicMixin
 logger = logging.getLogger("sqlengine")
 
 
-class SqlTableMixinBare[T : SqlValue, *Ts](BasicMixin[T, *Ts]):
+class SqlTableMixinBare[T : SqlValue, *Ts](BasicMixin[T, *Ts], abstract=True):
     """
     Lightweight wrapper for SQLite3 tables
     
@@ -48,19 +47,15 @@ class SqlTableMixinBare[T : SqlValue, *Ts](BasicMixin[T, *Ts]):
     ```
     """
 
-    def __init_subclass__(cls) -> None:
+    @classmethod
+    def _build_schema(cls) -> None:
         dunders = get_dunders(cls)
-
-        cls.__tablename__ = dunders[0]
-        cls.__colnames__  = dunders[1]
-        cls.__primary__   = dunders[2]
-        cls.__sqltypes__  = dunders[3]
-
-        decl_types = dunders[4]
-
-        validate_attributes(cls)
-
-        cls.__detect_types__ = int(check_register_types(decl_types))
+        cls.__tablename__ = dunders["tablename"]
+        cls.__colnames__  = dunders["colnames"]
+        cls.__primary__   = dunders["primary"]
+        cls.__sqltypes__  = dunders["sqltypes"]
+        cls.__pytypes__   = dunders["pytypes"]
+        return None
 
     
     @overload

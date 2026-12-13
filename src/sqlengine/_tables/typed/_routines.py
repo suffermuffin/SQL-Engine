@@ -1,4 +1,4 @@
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from .column import Column
 
@@ -6,40 +6,37 @@ if TYPE_CHECKING:
     from .table import SqlTableMixinTyped
 
 
-def get_dunders(cls : "type[SqlTableMixinTyped]"):
+def get_dunders(cls : "type[SqlTableMixinTyped]") -> dict[str, Any]:
 
-    attrs = {
-        k: v for k, v in cls.__dict__.items()
-        if not k.startswith("__") and not callable(v)
-    }
-
+    columns  = list(getattr(cls, "__columns__",  []))
+    colnames = list(getattr(cls, "__colnames__", []))
+    sqltypes = list(getattr(cls, "__sqltypes__", []))
+    pytypes  = list(getattr(cls, "__pytypes__",  []))
+    primary  = list(getattr(cls, "__primary__",  []))
+    
     namespace = vars(cls)
     tablename = namespace.get("__tablename__") or cls.__name__
 
-    columns  = []
-    colnames = []
-    types    = []
-    primary  = []
-
-    for name, obj in attrs.items():
+    for name, obj in namespace.items():
         
-        if name.startswith("_") or name.endswith("_"):
+        if name.startswith("_") or not isinstance(obj, Column):
             continue
 
-        if not isinstance(obj, Column):
-            raise ValueError
-
         columns.append(obj)
-        types.append(obj.sql_type)
+        sqltypes.append(obj.sql_type)
+        pytypes.append(obj.type_)
         colnames.append(obj.name)
 
         if obj.primary:
             primary.append(obj.name)
 
-    return (
-        tablename,
-        tuple(columns),
-        tuple(colnames),
-        tuple(primary),
-        tuple(types),
-    )
+    out = {
+        "tablename": tablename,
+        "colnames" : tuple(colnames),
+        "primary"  : tuple(primary),
+        "sqltypes" : tuple(sqltypes),
+        "pytypes"  : tuple(pytypes),
+        "columns"  : tuple(columns)
+    }
+
+    return out

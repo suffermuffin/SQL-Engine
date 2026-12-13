@@ -16,29 +16,27 @@ class Column[CT: SqlValue]:
 
     @overload
     def __new__(
-        cls, type_: type[CT], *, primary: bool = False, nullable: Literal[False] = False
+        cls, type_: type[CT], *, primary: bool = False, nullable: Literal[False] = False, name : str | None = None
     ) -> Column[CT]: ...
     @overload
     def __new__(
-        cls, type_: type[CT], *, primary: bool = False, nullable: Literal[True]
+        cls, type_: type[CT], *, primary: bool = False, nullable: Literal[True], name : str | None = None
     ) -> Column[CT | None]: ...
     @overload
     def __new__(
-        cls, type_: type[CT], *, primary: bool = False, nullable: bool
+        cls, type_: type[CT], *, primary: bool = False, nullable: bool, name : str | None = None
     ) -> Column[CT | None]: ...
 
-    def __new__(
-        cls, type_: type[CT], *, primary: bool = False, nullable: bool = False
-    ) -> Column[Any]:
+    def __new__(cls, *args, **kwargs) -> Column[Any]:
         return super().__new__(cls)
 
     def __init__(
             self, 
             type_ : type[CT], 
             *, 
-            primary  : bool = False,
-            nullable : bool = False
-
+            primary  : bool   = False,
+            nullable : bool   = False,
+            name : str | None = None,
         ) -> None:
 
         self.type_    = type_
@@ -47,13 +45,13 @@ class Column[CT: SqlValue]:
         
         self.sql_type = pytype_to_sqltype(self.type_, self.nullable)
         
-        self._name    : str | None  = None
-        self.owner    : type | None = None
+        self._name = name
+        self.owner : type | None = None
 
     @property
     def name(self) -> str:
         if self._name is None:
-            raise ValueError
+            raise ValueError("Failed to infer `name` for column")
         return self._name
 
     def __repr__(self) -> str:
@@ -64,7 +62,8 @@ class Column[CT: SqlValue]:
         )
 
     def __set_name__(self, owner: type, name: str) -> None:
-        self._name = name
+        if self._name is None:
+            self._name = name
         self.owner = owner
     
     @overload
@@ -147,21 +146,16 @@ class Column[CT: SqlValue]:
 
 
     def count(self) -> Column[int]:
-        inst = Column(int)
-        inst._name = f"COUNT({self.name})"
-        return inst
+        return Column(int, name=f"COUNT({self.name})")
 
 
     def max(self) -> Column[CT | None]:
-        inst = Column(self.type_, nullable=True)
-        inst._name = f"MAX({self.name})"
-        return inst
+        return Column(self.type_, nullable=True, name=f"MAX({self.name})")
 
 
     def min(self) -> Column[CT | None]:
-        inst = Column(self.type_, nullable=True)
-        inst._name = f"MIN({self.name})"
-        return inst
+        return Column(self.type_, nullable=True, name=f"MIN({self.name})")
+
 
     @overload
     def sum(self: Column[bool] | Column[bool | None]) -> Column[int | None]: ...
@@ -170,15 +164,8 @@ class Column[CT: SqlValue]:
 
     def sum(self) -> Column[Any]:
         result_type = int if self.type_ is bool else self.type_
-        inst = Column(result_type, nullable=True)
-        inst._name = f"SUM({self.name})"
-        return inst
+        return Column(result_type, nullable=True, name=f"SUM({self.name})")
 
 
-    def avg[N : (int, float, bool)](
-            self: Column[N] | Column[N | None]
-        ) -> Column[float | None]:
-        
-        inst = Column(float, nullable=True)
-        inst._name = f"AVG({self.name})"
-        return inst
+    def avg[N : (int, float, bool)](self: Column[N] | Column[N | None]) -> Column[float | None]:
+        return Column(float, nullable=True, name=f"AVG({self.name})")

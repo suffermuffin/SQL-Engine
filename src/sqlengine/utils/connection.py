@@ -1,4 +1,5 @@
 import os
+import sqlite3
 from collections.abc import Generator
 from contextlib import contextmanager
 
@@ -53,3 +54,35 @@ def shared_transaction(*tables: BasicMixin, autocommit: bool = True) -> Generato
         finally:
             for t, own in zip(tables, owners):
                 t._connection_manager = own
+
+
+def copy_table_to_mem[T: BasicMixin](source: T) -> T:
+
+    if not source.exists():
+        raise ValueError(source.tablename)
+
+    mem = ConnectionManager(":memory:", **source.connection.params)
+    src = sqlite3.connect(source.database, uri=True)
+    
+    try:
+        (ddl,) = src.execute(
+            "SELECT sql FROM sqlite_master WHERE type='table' AND name=?", (source.tablename,)
+        ).fetchone()
+
+        index_ddls = [
+            sql for (sql,) in src.execute(
+                "SELECT sql FROM sqlite_master WHERE type='index' AND tbl_name=? AND sql IS NOT NULL",
+                (source.tablename,),
+            )
+        ]
+
+        mem.execute(ddl)
+        src.execute("ATTACH DATABASE ? AS mem", (mem.database,))
+        with src:
+            src.execute(f"INSERT INTO mem.{source.tablename} SELECT * FROM main.{source.tablename}")
+        for sql in index_ddls:
+            mem.execute(sql)
+    finally:
+        src.close()
+
+    return source._from_manager(mem)

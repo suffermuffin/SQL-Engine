@@ -15,8 +15,10 @@ from sqlengine._config import HTML_LIMIT
 
 from sqlengine._db.connection import ConnectionManager, BasicManager, TransactionManager
 from sqlengine._sql import gen as sql
+from sqlengine._types.adapters import check_register_types
 
 from .statements import BasicSelect, BasicStatement
+from ._routines  import validate_attributes
 
 logger = logging.getLogger("sqlengine")
 
@@ -26,8 +28,29 @@ class BasicMixin[T, *Ts](ABC):
     __tablename__ : str
     __colnames__  : tuple[str, ...]
     __sqltypes__  : tuple[str, ...]
+    __pytypes__   : tuple[type, ...]
     __primary__   : tuple[str, ...]
     __detect_types__ : int = 0
+
+
+    def __init_subclass__(cls, *, abstract : bool = False, **kwargs) -> None:
+        super().__init_subclass__(**kwargs)
+
+        if abstract:
+            return None
+
+        cls._build_schema()
+        cls.__detect_types__ = int(check_register_types(cls.__pytypes__))
+        
+        validate_attributes(cls)
+        
+        return None
+    
+    
+    @classmethod
+    @abstractmethod
+    def _build_schema(cls):
+        """ Method that allocates dunder attrs """
 
 
     def __init__(

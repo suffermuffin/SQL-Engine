@@ -6,7 +6,7 @@ from typing import Generator
 from sqlengine._tables.bare import SqlTableMixinBare
 from sqlengine._tables.bare.statements import SelectBare as Select
 from sqlengine._tables.bare.clause import Where
-from sqlengine._core.types import SqlValue
+from sqlengine._types import SqlValue
 from sqlengine._db.connection import ConnectionManager
 from sqlengine.exceptions import OutsideTransactionError, SqlEngineError
 from sqlengine._tables.base import BasicMixin

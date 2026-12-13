@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 
 from sqlengine._db.connection import BasicManager
-from sqlengine._core.types import SqlValue
+from sqlengine._types import SqlValue
 from sqlengine._core.schema import Schema
 
 from sqlengine._tables.base.statements import BasicStatement

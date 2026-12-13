@@ -489,8 +489,8 @@ class TestSqlTable(unittest.TestCase):
                     __primary__ = ["key"]
 
         
-        with self.subTest("Should raise type error as of wrong union"):
-            with self.assertRaises(TypeError):
+        with self.subTest("Should raise SqlEngineError as of wrong union"):
+            with self.assertRaises(exceptions.SqlEngineError):
                 class EdgeCaseTable6(SqlTableMixinBare):
                     val : str | int
                     key : Primary[int]

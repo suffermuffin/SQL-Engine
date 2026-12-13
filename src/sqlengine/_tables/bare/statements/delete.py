@@ -1,4 +1,4 @@
-from sqlengine._core.types import SqlValue
+from sqlengine._types import SqlValue
 from sqlengine.exceptions import SqlEngineError
 from sqlengine._sql import gen as sql
 

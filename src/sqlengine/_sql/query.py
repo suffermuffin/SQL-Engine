@@ -1,6 +1,6 @@
 from typing import Sequence
 
-from sqlengine._core.types import SqlValue
+from sqlengine._types import SqlValue
 from sqlengine._sql.gen import format_list, quote
 
 

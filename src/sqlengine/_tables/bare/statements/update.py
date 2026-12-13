@@ -2,9 +2,8 @@ from typing import Self
 
 from sqlengine.exceptions import SqlEngineError
 
-from sqlengine._core.types import SqlValue
+from sqlengine._types import SqlValue
 from sqlengine._sql import gen as sql
-from sqlengine._core.types import SqlValue
 from sqlengine._db.connection import BasicManager
 from sqlengine._core.schema import Schema
 

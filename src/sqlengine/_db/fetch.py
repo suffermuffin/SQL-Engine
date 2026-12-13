@@ -5,8 +5,9 @@ from typing import Iterator, cast, overload
 from sqlengine.exceptions import TableIndexError
 
 from sqlengine._db.connection import BasicManager
-from sqlengine._core.types import SqlValue
+from sqlengine._types import SqlValue
 from sqlengine._core.repr import to_html
+from sqlengine._config import HTML_LIMIT
 
 
 class Fetch[T, *Ts]:
@@ -169,14 +170,13 @@ class Fetch[T, *Ts]:
 
     def _repr_html_(self) -> str | None:
         """
-        Jupyter representation: first 15 rows of the query as a table. 
+        Jupyter representation: first `HTML_LIMIT` rows of the query as a table. 
         Column headers are named as SQLite reports them for this query
         """
-        limit = 16
-        columns, repr_rows = self._connection._fetch_described(self._query, self._args, size=limit)
+        columns, repr_rows = self._connection._fetch_described(self._query, self._args, size=HTML_LIMIT + 1)
 
         if not columns:
             return None
 
-        return to_html(columns, repr_rows, limit=limit-1)
+        return to_html(columns, repr_rows, limit=HTML_LIMIT)
 

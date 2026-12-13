@@ -1,6 +1,6 @@
 from typing import Any, Self, overload
 
-from sqlengine._core.types import SqlValue
+from sqlengine._types import SqlValue
 
 from .select import SelectTyped
 from ..column import Column

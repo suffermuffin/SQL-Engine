@@ -11,6 +11,7 @@ from sqlengine.exceptions import SqlEngineWarning, SqlEngineError, NestedTransac
 from sqlengine._core.schema import Schema
 
 from sqlengine._core.repr import to_html
+from sqlengine._config import HTML_LIMIT
 
 from sqlengine._db.connection import ConnectionManager, BasicManager, TransactionManager
 from sqlengine._sql import gen as sql
@@ -71,8 +72,8 @@ class BasicMixin[T, *Ts](ABC):
     def _repr_html_(self) -> str | None:
         if not self.exists():
             return None
-        rows = self.select.fetch.many(15)
-        return to_html(self.colnames, rows, 16)
+        rows = self.select.fetch.many(HTML_LIMIT + 1)
+        return to_html(self.colnames, rows, HTML_LIMIT)
     
 
     @property

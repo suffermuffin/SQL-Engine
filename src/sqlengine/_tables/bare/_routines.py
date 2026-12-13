@@ -1,26 +1,15 @@
 import inspect
 
 from typing import get_origin, get_args
-from typing import Iterable
 from typing import TYPE_CHECKING
 
 from sqlengine.exceptions import TableDeclarationError
-from sqlengine._core.types import Primary
-from sqlengine._core.types import REGISTRY_MAP
-from sqlengine._core.types import (
-    is_custom_type, register_type, pytype_to_sqltype
-)
+
+from sqlengine._types.adapters import pytype_to_sqltype
+from .primary import Primary
 
 if TYPE_CHECKING:
     from .table import SqlTableMixinBare
-
-
-def _pytype_wrap(type_ : type) -> str:
-
-    if is_custom_type(type_):
-        return type_.__name__.upper()
-
-    return pytype_to_sqltype(type_) 
 
 
 def get_dunders(cls : "type[SqlTableMixinBare]"):
@@ -37,30 +26,35 @@ def get_dunders(cls : "type[SqlTableMixinBare]"):
     decl_types = []
 
     for name, type_ in annotations.items():
-        if name.startswith("_") or name.endswith("_"):
+        if name.startswith("_"):
             continue
         
         if name in colnames:
-            raise TableDeclarationError(f"Annotated column `{name}` is already in __colnames__")
+            raise TableDeclarationError(
+                f"Annotated column `{name}` is already in __colnames__"
+            )
         
         colnames.append(name)
         
         if not get_origin(type_) == Primary:
-            sqltypes.append(_pytype_wrap(type_))
+            sqltypes.append(pytype_to_sqltype(type_))
             decl_types.append(type_)
             continue
 
         if name in primary:
-            raise TableDeclarationError(f"Annotated primary column `{name}` is already in __primary__")
+            raise TableDeclarationError(
+                f"Annotated primary column `{name}` is already in __primary__"
+            )
         
         primary_type = get_args(type_)[0]
 
         if not primary_type:
-            raise TableDeclarationError(("Primary type was declared without the type. "
-            "Usage: `my_column : Primary[T]`, where T is desired type"))
-        
+            raise TableDeclarationError(
+                "Primary type was declared without the type. "
+                "Usage: `my_column : Primary[T]`, where T is desired type"
+            )
 
-        sqltypes.append(_pytype_wrap(primary_type))
+        sqltypes.append(pytype_to_sqltype(primary_type))
         decl_types.append(primary_type)
         primary.append(name)
 
@@ -93,19 +87,3 @@ def validate_attributes(cls : "type[SqlTableMixinBare]") -> None:
     if wrong_primaries:
         raise TableDeclarationError(f'`__primary__`: Keys {wrong_primaries} can\'t be primaries as they are not declared in __colnames__')
 
-
-def register_types(declared_types : Iterable[type]):
-    
-    needs_detect = False
-
-    for _type in declared_types:
-
-        if is_custom_type(_type):
-            register_type(_type)
-            needs_detect = True
-
-        elif _type in REGISTRY_MAP:
-            REGISTRY_MAP[_type]()
-            needs_detect = True
-
-    return needs_detect

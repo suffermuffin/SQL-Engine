@@ -1,9 +1,11 @@
-from sqlengine._core.types import SqlValue
+from sqlengine._types import SqlValue
+from sqlengine._types.adapters import check_register_types
+
 from ..base.table import BasicMixin
 
 from .column import Column
 from .clause import Clause
-from ._routines import get_dunders, register_custom_types
+from ._routines import get_dunders
 from .statements import (
     SelectBuilder,
     UpdateTyped,
@@ -24,7 +26,8 @@ class SqlTableMixinTyped[T : SqlValue, *Ts](BasicMixin[T, *Ts]):
         cls.__primary__   = dunders[3]
         cls.__sqltypes__  = dunders[4]
 
-        cls.__detect_types__ = int(register_custom_types(cls.__columns__))
+        types = (col.type_ for col in cls.__columns__)
+        cls.__detect_types__ = int(check_register_types(types))
 
 
     @property

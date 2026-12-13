@@ -4,7 +4,7 @@ from sqlengine.exceptions import SqlEngineError
 
 from sqlengine._db.connection import BasicManager
 from sqlengine._db.fetch import Fetch
-from sqlengine._core.types import SqlValue
+from sqlengine._types import SqlValue
 from sqlengine._sql.query import SelectQuery
 from sqlengine._core.schema import Schema
 

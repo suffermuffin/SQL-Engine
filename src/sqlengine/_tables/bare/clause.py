@@ -1,7 +1,7 @@
 from typing import TYPE_CHECKING
 from typing import Self, Sequence
 
-from sqlengine._core.types import SqlValue
+from sqlengine._types import SqlValue
 from sqlengine._sql import gen as sql
 
 if TYPE_CHECKING:

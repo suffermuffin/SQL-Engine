@@ -1,6 +1,6 @@
 from typing import Self, Any
 
-from sqlengine._core.types import SqlValue
+from sqlengine._types import SqlValue
 from sqlengine._core.schema import Schema
 from sqlengine._db.connection import BasicManager
 from sqlengine._db.fetch import Fetch

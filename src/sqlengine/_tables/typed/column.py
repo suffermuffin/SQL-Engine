@@ -3,29 +3,11 @@ from __future__ import annotations
 from typing import Sequence, overload, Literal, Any, Never
 from typing_extensions import deprecated
 
-from sqlengine._core.types import SqlValue, is_custom_type
+from sqlengine._types import SqlValue
 from sqlengine._sql import gen as sql
+from sqlengine._types.adapters import pytype_to_sqltype
 
 from .clause import Check, Compare, Predicated
-
-_TYPES_MAP : dict[type, str] = { # TODO: unify
-    int     : "INTEGER",
-    float   : "REAL",
-    str     : "TEXT",
-    bytes   : "BLOB",
-    bool    : "BOOLEAN"
-}
-
-
-def pytype_to_sqltype(type_ : type) -> str:
-    if type_ in _TYPES_MAP:
-        return _TYPES_MAP[type_]
-
-    if is_custom_type(type_):
-        return type_.__name__.upper()
-
-    else:
-        raise TypeError(f"{type_.__name__} is unexpected type for `Column`")
 
 
 class Column[CT: SqlValue]:
@@ -34,31 +16,39 @@ class Column[CT: SqlValue]:
 
     @overload
     def __new__(
-        cls, _type: type[CT], *, primary: bool = False, nullable: Literal[False] = False
+        cls, type_: type[CT], *, primary: bool = False, nullable: Literal[False] = False
     ) -> Column[CT]: ...
     @overload
     def __new__(
-        cls, _type: type[CT], *, primary: bool = False, nullable: Literal[True]
+        cls, type_: type[CT], *, primary: bool = False, nullable: Literal[True]
     ) -> Column[CT | None]: ...
     @overload
     def __new__(
-        cls, _type: type[CT], *, primary: bool = False, nullable: bool
+        cls, type_: type[CT], *, primary: bool = False, nullable: bool
     ) -> Column[CT | None]: ...
 
     def __new__(
-        cls, _type: type[CT], *, primary: bool = False, nullable: bool = False
+        cls, type_: type[CT], *, primary: bool = False, nullable: bool = False
     ) -> Column[Any]:
         return super().__new__(cls)
 
     def __init__(
-            self, _type : type[CT], *, primary : bool = False, nullable : bool = False
+            self, 
+            type_ : type[CT], 
+            *, 
+            primary  : bool = False,
+            nullable : bool = False
+
         ) -> None:
-        self._type    = _type
+
+        self.type_    = type_
         self.primary  = primary
         self.nullable = nullable
+        
+        self.sql_type = pytype_to_sqltype(self.type_, self.nullable)
+        
         self._name    : str | None  = None
         self.owner    : type | None = None
-        self.sql_type = pytype_to_sqltype(self._type)
 
     @property
     def name(self) -> str:
@@ -69,7 +59,7 @@ class Column[CT: SqlValue]:
     def __repr__(self) -> str:
         return (
             f"Column({"*" if self.primary else ""}"
-            f"{self._name}[{self._type.__name__}"
+            f"{self._name}[{self.type_.__name__}"
             f"{" | None" if self.nullable else ""}])"
         )
 
@@ -163,13 +153,13 @@ class Column[CT: SqlValue]:
 
 
     def max(self) -> Column[CT | None]:
-        inst = Column(self._type, nullable=True)
+        inst = Column(self.type_, nullable=True)
         inst._name = f"MAX({self.name})"
         return inst
 
 
     def min(self) -> Column[CT | None]:
-        inst = Column(self._type, nullable=True)
+        inst = Column(self.type_, nullable=True)
         inst._name = f"MIN({self.name})"
         return inst
 
@@ -179,7 +169,7 @@ class Column[CT: SqlValue]:
     def sum[N: (int, float)](self: Column[N] | Column[N | None]) -> Column[N | None]: ...
 
     def sum(self) -> Column[Any]:
-        result_type = int if self._type is bool else self._type
+        result_type = int if self.type_ is bool else self.type_
         inst = Column(result_type, nullable=True)
         inst._name = f"SUM({self.name})"
         return inst

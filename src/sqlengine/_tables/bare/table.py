@@ -3,9 +3,10 @@ import logging
 from typing import overload
 
 from sqlengine.exceptions import TableIndexError
-from sqlengine._core.types import FetchRow, SqlValue
+from sqlengine._types import FetchRow, SqlValue
+from sqlengine._types.adapters import check_register_types
 
-from ._routines import get_dunders, validate_attributes, register_types
+from ._routines import get_dunders, validate_attributes
 from .statements import SelectBare, UpdateBare, DeleteBare
 
 from ..base import BasicMixin
@@ -59,7 +60,7 @@ class SqlTableMixinBare[T : SqlValue, *Ts](BasicMixin[T, *Ts]):
 
         validate_attributes(cls)
 
-        cls.__detect_types__ = int(register_types(decl_types))
+        cls.__detect_types__ = int(check_register_types(decl_types))
 
     
     @overload

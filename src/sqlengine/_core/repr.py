@@ -1,10 +1,12 @@
 from html import escape
 from typing import Sequence
 
+from sqlengine._config import HTML_LIMIT
+
 def to_html(
         columns : Sequence[str], 
         repr_rows : Sequence[Sequence[object]], 
-        limit : int = 15
+        limit : int = HTML_LIMIT
     ) -> str:
 
     tablestyle = "<table style=\"border-collapse: collapse; font-size: 14px;\">"

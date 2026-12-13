@@ -1,6 +1,4 @@
-from typing import TYPE_CHECKING, Sequence
-
-from sqlengine._core.types import register_type, is_custom_type, REGISTRY_MAP
+from typing import TYPE_CHECKING
 
 from .column import Column
 
@@ -32,7 +30,7 @@ def get_dunders(cls : "type[SqlTableMixinTyped]"):
             raise ValueError
 
         columns.append(obj)
-        types.append(f"{obj.sql_type} NOT NULL" if not obj.nullable else obj.sql_type)
+        types.append(obj.sql_type)
         colnames.append(obj.name)
 
         if obj.primary:
@@ -45,23 +43,3 @@ def get_dunders(cls : "type[SqlTableMixinTyped]"):
         tuple(primary),
         tuple(types),
     )
-
-
-def register_custom_types(columns : Sequence[Column]):
-
-    needs_detect = False
-
-    for col in columns:
-
-        _type = col._type
-
-        if is_custom_type(_type):
-            register_type(_type)
-            needs_detect = True
-
-        elif _type in REGISTRY_MAP:
-            REGISTRY_MAP[_type]()
-            needs_detect = True
-
-    return needs_detect
-

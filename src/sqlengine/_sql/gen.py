@@ -69,55 +69,20 @@ def values_placeholder(n_values : int) -> str:
     return format_list(['?']*n_values)
 
 
-def bulk_placeholder(n_values : int, n_rows : int) -> str:
-    """ Creates placeholders `(?, ?, ..), (?, ?, ..), ...` for each row """
-    place_holder = values_placeholder(n_values)
-    return format_list([place_holder]*n_rows, False)
-
-
-def insert(tablename : str, columns : Sequence[str], values : str) -> str:
+def _insert(tablename : str, columns : Sequence[str], values : str) -> str:
     """ Creates insert query """
     return f"INSERT INTO {tablename} {format_list(columns)} VALUES {values};"
 
 
-def insert_row(tablename : str, columns : Sequence[str]) -> str:
+def insert(tablename : str, columns : Sequence[str]) -> str:
     """ Creates insert query for 1 row """
     n_values = len(columns)
     placeholder = values_placeholder(n_values)
-    return insert(tablename, columns, placeholder)
-
-
-def insert_many(tablename : str, columns : list[str], n_rows : int) -> str:
-    """ Creates insert query for multiple rows """
-    n_values = len(columns)
-    placeholder = bulk_placeholder(n_values, n_rows)
-    return insert(tablename, columns, placeholder)
+    return _insert(tablename, columns, placeholder)
 
 
 def delete_rows(tablename : str, where_clause : str) -> str:
     return f"DELETE FROM {tablename} WHERE {where_clause};"
-
-
-def select(
-      tablename   : str,
-      columns     : str | list[str]  = "*",
-      where_clause: str | None       = None,
-      group_by    : str | None       = None,
-      order_by    : str | None       = None,
-      limit       : int | str | None = None
-    ) -> str: 
-    """ Creates select query """
-    
-    _columns = columns if isinstance(columns, str) else format_list(columns, False)
-    
-    query  = f"SELECT {_columns} FROM {tablename}"
-    query += f" WHERE {where_clause}" if where_clause else ""
-    query += f" GROUP BY {group_by}"  if group_by     else ""
-    query += f" ORDER BY {order_by}"  if order_by     else ""
-    query += f" LIMIT {limit}"        if limit        else ""
-    query += ";"
-
-    return query
 
 
 def table_exists(tablename : str = "?"):
@@ -129,22 +94,26 @@ def table_exists(tablename : str = "?"):
     return query
 
 
-def upsert(tablename : str, columns : Sequence[str], primary_key : Sequence[str]) -> str:
+def upsert(tablename : str, columns : Sequence[str], conflict_key : Sequence[str]) -> str:
     """
     Creates query to upsert (update or insert) row based on `primary_key`
 
     Args:
         tablename (str): name of the table in db
-        columns (list[str]): list of table columns
-        primary_key (list[str]): list of primary keys
+        columns (Sequence[str]): Sequence of table columns
+        conflict_key (Sequence[str]): sequence of keys to catch conflict on
     """
+
+    if isinstance(columns, str) or isinstance(conflict_key, str):
+        raise ValueError("Expected list-like sequense, not `str`")
+
     placeholder  = values_placeholder(len(columns))
-    non_primary  = set(columns) - set(primary_key)
+    non_primary  = set(columns) - set(conflict_key)
     updated_list = [f"{col}=excluded.{col}" for col in non_primary]
     
     columns_str = format_list(columns)
     updated_str = format_list(updated_list, False)
-    primary_str = format_list(primary_key)
+    primary_str = format_list(conflict_key)
 
     query = (
         f"INSERT INTO {tablename} {columns_str} VALUES {placeholder} "

@@ -62,7 +62,7 @@ class SqlTableMixinBare[T : SqlValue, *Ts](BasicMixin[T, *Ts], abstract=True):
     def __getitem__(self, key : tuple[SqlValue, ...] | SqlValue) -> FetchRow: ...
     @overload
     def __getitem__(self, key : slice) -> list[FetchRow]: ...
-    
+    # TODO: redo to table["Column"].where.eq(n).then.fetch
     def __getitem__(
             self, key : tuple[SqlValue, ...] | SqlValue | slice
         ) -> FetchRow | list[FetchRow]:

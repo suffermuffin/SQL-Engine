@@ -7,7 +7,6 @@ from sqlengine._sql import gen as sql
 from sqlengine._db.connection import BasicManager
 from sqlengine._core.schema import Schema
 
-
 from .statement import MutationalStatementBare
 
 
@@ -38,7 +37,7 @@ class UpdateBare(MutationalStatementBare):
 
         set_clause = sql.format_list(self._set_clauses, brackets=False)
         query = f"UPDATE {self._tableschema["tablename"]} SET {set_clause} WHERE {where_clause};"
-        return query, (*self._set_args, *args)
+        return query, (*self._set_args, *args) # TODO: Empty where
     
     
     def _reset(self) -> None:

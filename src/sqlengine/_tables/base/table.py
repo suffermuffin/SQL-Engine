@@ -10,9 +10,6 @@ from pathlib import Path
 from sqlengine.exceptions import SqlEngineWarning, SqlEngineError, NestedTransactionError
 from sqlengine._core.schema import Schema
 
-from sqlengine._core.repr import to_html
-from sqlengine._config import HTML_LIMIT
-
 from sqlengine._db.connection import ConnectionManager, BasicManager, TransactionManager
 from sqlengine._sql import gen as sql
 from sqlengine._types.adapters import check_register_types
@@ -93,10 +90,7 @@ class BasicMixin[T, *Ts](ABC):
 
 
     def _repr_html_(self) -> str | None:
-        if not self.exists():
-            return None
-        rows = self.select.fetch.many(HTML_LIMIT + 1)
-        return to_html(self.colnames, rows, HTML_LIMIT)
+        return self.select.fetch._repr_html_()
     
 
     @property
@@ -196,7 +190,7 @@ class BasicMixin[T, *Ts](ABC):
         ```
         """
         columns = self._insert_columns(*args, **kwargs)
-        query = sql.insert_row(self.tablename, columns)
+        query = sql.insert(self.tablename, columns)
         self._connection_manager.execute(query, *args, *kwargs.values())
 
     
@@ -234,7 +228,7 @@ class BasicMixin[T, *Ts](ABC):
             rows (list[SqlRow]): List of tuples, each tuple contains 
                 values for one row in the order of __columns__
         """
-        query = sql.insert_row(self.tablename, self.colnames)
+        query = sql.insert(self.tablename, self.colnames)
         return self._connection_manager.executemany(query, rows)
     
 

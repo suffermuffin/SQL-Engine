@@ -112,7 +112,3 @@ class SelectBare[T, *Ts](StatementBare, BasicSelect[T, *Ts]):
             if len(self._columns) == 0 or "*" in self._columns 
             else self._columns
         )
-
-
-    def __repr__(self) -> str:
-        return repr(self.fetch)

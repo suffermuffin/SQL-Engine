@@ -101,7 +101,7 @@ class Column[CT: SqlValue]:
     def __gt__(self, other: None) -> Never: ...
     @overload
     def __gt__(self, other: CT) -> Compare: ...
-    def __gt__(self, other : CT | None) -> Compare:  # None reaches Compare, which raises
+    def __gt__(self, other : CT | None) -> Compare:
         return Compare(self, ">", other)
 
 
@@ -110,7 +110,7 @@ class Column[CT: SqlValue]:
     def __ge__(self, other: None) -> Never: ...
     @overload
     def __ge__(self, other: CT) -> Compare: ...
-    def __ge__(self, other : CT | None) -> Compare:  # None reaches Compare, which raises
+    def __ge__(self, other : CT | None) -> Compare:
         return Compare(self, ">=", other)
 
 
@@ -119,7 +119,7 @@ class Column[CT: SqlValue]:
     def __lt__(self, other: None) -> Never: ...
     @overload
     def __lt__(self, other: CT) -> Compare: ...
-    def __lt__(self, other : CT | None) -> Compare:  # None reaches Compare, which raises
+    def __lt__(self, other : CT | None) -> Compare:
         return Compare(self, "<", other)
 
 
@@ -128,7 +128,7 @@ class Column[CT: SqlValue]:
     def __le__(self, other: None) -> Never: ...
     @overload
     def __le__(self, other: CT) -> Compare: ...
-    def __le__(self, other : CT | None) -> Compare:  # None reaches Compare, which raises
+    def __le__(self, other : CT | None) -> Compare:
         return Compare(self, "<=", other)
 
 

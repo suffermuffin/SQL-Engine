@@ -16,11 +16,6 @@ class BasicStatement(ABC):
         self._connection  = connection
 
 
-    @property
-    def _all_colnames(self) -> tuple[str, ...]:
-        return self._tableschema["columns"]
-
-
 
 class BasicSelect[T, *Ts](BasicStatement):
 
@@ -31,6 +26,10 @@ class BasicSelect[T, *Ts](BasicStatement):
 
     def _repr_html_(self):
         return self.fetch._repr_html_()
+
+
+    def __repr__(self) -> str:
+        return repr(self.fetch)
 
 
     def __iter__(self) -> Iterator[tuple[T, *Ts]]:

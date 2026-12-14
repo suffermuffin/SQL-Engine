@@ -28,7 +28,7 @@ def format_logging(level : str = "INFO"):
     console_handler = logging.StreamHandler(sys.stdout)
     
     formatter = logging.Formatter(
-        fmt="%(asctime)s | \033[1m%(levelname)-8s\033[0m | \033[36m%(name)-25s\033[0m | %(message)s",
+        fmt="%(asctime)s | \033[1m%(levelname)-8s\033[0m | \033[36m%(name)-8s\033[0m | %(message)s",
         datefmt="%Y-%m-%d %H:%M:%S"
     )
     

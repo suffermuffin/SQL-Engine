@@ -1,10 +1,11 @@
 from sqlengine._types import SqlValue
 
 from ..base.table import BasicMixin
+from ._routines import get_dunders
 
 from .column import Column
-from .clause import Clause
-from ._routines import get_dunders
+from .table_stubs import GetItemBuilder
+from .statements.select_stubs import SelectBuilder
 from .statements import (
     SelectBuilder,
     UpdateTyped,
@@ -12,7 +13,7 @@ from .statements import (
 )
 
 
-class SqlTableMixinTyped[T : SqlValue, *Ts](BasicMixin[T, *Ts], abstract=True):
+class SqlTableMixinTyped[T : SqlValue, *Ts](GetItemBuilder[T, *Ts], BasicMixin[T, *Ts], abstract=True):
 
     __columns__ : tuple[Column, ...]
 
@@ -41,7 +42,3 @@ class SqlTableMixinTyped[T : SqlValue, *Ts](BasicMixin[T, *Ts], abstract=True):
     @property
     def update(self) -> UpdateTyped:
         return UpdateTyped(self._connection_manager, self.schema)
-
-
-    def __getitem__(self, key : Clause):
-        return self.select.where(key).fetch.all()

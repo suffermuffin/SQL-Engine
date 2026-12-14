@@ -1,4 +1,4 @@
-from typing import Any, Self, overload
+from typing import Any, overload
 
 from sqlengine._types import SqlValue
 

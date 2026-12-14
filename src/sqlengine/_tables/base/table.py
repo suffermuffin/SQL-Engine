@@ -133,7 +133,7 @@ class BasicMixin[T, *Ts](ABC):
         """ Drops table if it exists """
         
         if not confirm:
-            raise ValueError("To drop table you have to pass `confirm=True`")
+            raise SqlEngineError("To drop table you have to pass `confirm=True`")
         
         self._connection_manager.execute(sql.drop_table(self.tablename))
         return self
@@ -258,8 +258,8 @@ class BasicMixin[T, *Ts](ABC):
     
 
     def __len__(self) -> int: 
-        count = self.connection._fetch(
-            f"SELECT COUNT(*) FROM {self.tablename}", (), method="fetchone"
+        count = self.connection.fetchone(
+            f"SELECT COUNT(*) FROM {self.tablename}"
         )
 
         if count is None:
@@ -269,11 +269,10 @@ class BasicMixin[T, *Ts](ABC):
 
 
     @classmethod
-    def _from_manager(cls, manager: BasicManager, *, source=None) -> Self:
+    def _from_manager(cls, manager: BasicManager) -> Self:
         obj = cls.__new__(cls)
         obj.database = manager.database
         obj._connection_manager = manager
-        # obj._source = source # TODO: Do we need it at all?
         return obj
 
 

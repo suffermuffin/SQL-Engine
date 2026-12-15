@@ -1,6 +1,7 @@
 from typing import Sequence, Iterable
 
 from sqlengine.exceptions import SqlEngineError
+from sqlengine._types.utils import assert_str_seq
 
 
 def quote(name : str) -> str:
@@ -8,7 +9,7 @@ def quote(name : str) -> str:
     return '"' + name.replace('"', '""') + '"'
 
 
-def resolve_columns(names : Iterable[str], known : Sequence[str]) -> list[str]:
+def resolve_columns(names : Sequence[str], known : Sequence[str]) -> list[str]:
     """
     Checks that every name in `names` is a column from `known` and returns them
     spelled as declared. Matching is case-insensitive, same as in SQLite.
@@ -17,6 +18,7 @@ def resolve_columns(names : Iterable[str], known : Sequence[str]) -> list[str]:
     that matches no column as a string literal, so a typo would silently become
     an always-true or always-false condition instead of an error.
     """
+    assert_str_seq(names, known)
     canonical = {col.lower() : col for col in known}
     resolved  : list[str] = []
     unknown   : list[str] = []
@@ -34,7 +36,7 @@ def resolve_columns(names : Iterable[str], known : Sequence[str]) -> list[str]:
     return resolved
 
 
-def format_list(items : Sequence | set, brackets : bool = True) -> str:
+def format_list(items : Sequence, brackets : bool = True) -> str:
     """ Formats list into `(item1, item2, ...)` format """
     items_str = ', '.join([str(i) for i in items])
     return f'({items_str})' if brackets else items_str
@@ -46,6 +48,8 @@ def create_table(
         types    : Sequence[str],
         primary  : Sequence[str]
     ) -> str:
+
+    assert_str_seq(columns, types, primary)
 
     columns_types = format_list([
         f'{col} {dtype}' for col, dtype 
@@ -71,11 +75,13 @@ def values_placeholder(n_values : int) -> str:
 
 def _insert(tablename : str, columns : Sequence[str], values : str) -> str:
     """ Creates insert query """
+    assert_str_seq(columns)
     return f"INSERT INTO {tablename} {format_list(columns)} VALUES {values};"
 
 
 def insert(tablename : str, columns : Sequence[str]) -> str:
     """ Creates insert query for 1 row """
+    assert_str_seq(columns)
     n_values = len(columns)
     placeholder = values_placeholder(n_values)
     return _insert(tablename, columns, placeholder)
@@ -103,6 +109,7 @@ def upsert(tablename : str, columns : Sequence[str], conflict_key : Sequence[str
         columns (Sequence[str]): Sequence of table columns
         conflict_key (Sequence[str]): sequence of keys to catch conflict on
     """
+    assert_str_seq(columns, conflict_key)
 
     if isinstance(columns, str) or isinstance(conflict_key, str):
         raise ValueError("Expected list-like sequense, not `str`")

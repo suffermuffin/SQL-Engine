@@ -1,7 +1,8 @@
 from typing import Sequence
 
 from sqlengine._types import SqlValue
-from sqlengine._sql.gen import format_list, quote
+from sqlengine._types.utils import assert_str_seq
+from .gen import format_list, quote
 
 
 class SelectQuery:
@@ -19,9 +20,7 @@ class SelectQuery:
 
     
     def set_cols(self, columns : Sequence[str]):
-        if isinstance(columns, str):
-            raise TypeError("Expected list-like sequence, not `str`")
-        
+        assert_str_seq(columns)
         if columns:
             self._columns.extend(columns)
         
@@ -34,10 +33,7 @@ class SelectQuery:
 
 
     def set_group(self, columns : Sequence[str]):
-        
-        if isinstance(columns, str):
-            raise TypeError("Expected list-like sequence, not `str`")
-
+        assert_str_seq(columns)
         self._group_by.extend(columns)
         return self
 

@@ -1,4 +1,4 @@
-from typing import TypeGuard
+from typing import TypeGuard, Sequence
 
 from .custom import CustomType
 
@@ -10,3 +10,10 @@ def is_custom_type(type_: type | type[CustomType]) -> TypeGuard[type[CustomType]
         and hasattr(type_, "from_sql")
         and hasattr(type_, "to_sql")
     )
+
+
+def assert_str_seq(*val : Sequence[str]):
+    """ Raises TypeError if Sequence[str] is plain str """
+    for v in val:
+        if isinstance(v, str):
+            raise TypeError("Expected list-like sequence, not `str`")

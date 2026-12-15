@@ -233,6 +233,25 @@ class BasicMixin[T, *Ts](ABC):
         query = sql.insert(self.tablename, self.colnames)
         return self._connection_manager.executemany(query, rows)
     
+
+    def execute(self, query : str, args : tuple[Any, ...] = ()) -> None:
+        """ 
+        Execute query on the database connection for inplace mutations
+        
+        Args:
+            query (str):
+                SQL query that includes mutational statement
+            args (tuple[Any, ...] = `()`):
+                Values for parameterized strings (i.e., `'?'`)
+        
+        Example:
+            ```python
+            table.execute("DELETE FROM Users WHERE name IS NULL")
+            ```
+        """
+        self.connection.execute(query, *args)
+        return None
+
     
     @overload
     def query(

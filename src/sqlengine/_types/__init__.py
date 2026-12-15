@@ -1,4 +1,4 @@
 from .custom import CustomType
-from .declaration import SqlValue, SqlRow, SqlType, FetchRow
+from .declaration import FetchRow, SqlRow, SqlType, SqlValue
 
-__all__ = ["CustomType", "SqlValue", "SqlRow", "SqlType", "FetchRow"]
+__all__ = ["CustomType", "FetchRow", "SqlRow", "SqlType", "SqlValue"]

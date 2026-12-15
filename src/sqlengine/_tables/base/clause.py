@@ -1,4 +1,5 @@
 from typing import Protocol
+
 from sqlengine._types import SqlValue
 
 

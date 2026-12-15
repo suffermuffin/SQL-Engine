@@ -1,24 +1,25 @@
 import logging
 import warnings
-
 from abc import ABC, abstractmethod
+from collections.abc import Sequence
 from contextlib import contextmanager
-
-from typing  import overload
-from typing  import Sequence, Literal, Self, Any
 from pathlib import Path
+from typing import Any, Literal, Self, overload
 
-from sqlengine.exceptions import SqlEngineWarning, SqlEngineError, NestedTransactionError
 from sqlengine._core.schema import Schema
-
-from sqlengine._db.connection import ConnectionManager, BasicManager, TransactionManager
+from sqlengine._db.connection import BasicManager, ConnectionManager, TransactionManager
 from sqlengine._db.fetch import Fetch
 from sqlengine._sql import gen as sql
-from sqlengine._types.adapters import check_register_types
 from sqlengine._types import SqlValue
+from sqlengine._types.adapters import check_register_types
+from sqlengine.exceptions import (
+    NestedTransactionError,
+    SqlEngineError,
+    SqlEngineWarning,
+)
 
+from ._routines import validate_attributes
 from .statements import BasicSelect, BasicStatement
-from ._routines  import validate_attributes
 
 logger = logging.getLogger("sqlengine")
 
@@ -37,14 +38,14 @@ class BasicMixin[T, *Ts](ABC):
         super().__init_subclass__(**kwargs)
 
         if abstract:
-            return None
+            return
 
         cls._build_schema()
         cls.__detect_types__ = int(check_register_types(cls.__pytypes__))
         
         validate_attributes(cls)
         
-        return None
+        return
     
     
     @classmethod
@@ -93,6 +94,8 @@ class BasicMixin[T, *Ts](ABC):
 
 
     def _repr_html_(self) -> str | None:
+        if not self.exists():
+            return None
         return self.select.fetch._repr_html_()
     
 
@@ -234,14 +237,14 @@ class BasicMixin[T, *Ts](ABC):
         return self._connection_manager.executemany(query, rows)
     
 
-    def execute(self, query : str, args : tuple[Any, ...] = ()) -> None:
+    def execute(self, query : str, *args : Any) -> None:
         """ 
         Execute query on the database connection for inplace mutations
         
         Args:
             query (str):
                 SQL query that includes mutational statement
-            args (tuple[Any, ...] = `()`):
+            *args (Any):
                 Values for parameterized strings (i.e., `'?'`)
         
         Example:
@@ -250,32 +253,29 @@ class BasicMixin[T, *Ts](ABC):
             ```
         """
         self.connection.execute(query, *args)
-        return None
 
     
     @overload
     def query(
-        self, query : str, args : tuple[SqlValue, ...] = (), *, 
-        returns : None = None
-    ) -> Fetch[tuple[Any, ...]]: ...
+        self, query : str, *args : SqlValue, returns : None = None
+    ) -> Fetch[Any, *tuple[Any, ...]]: ...
     @overload
     def query[RT, *RTs](
-        self, query : str, args : tuple[SqlValue, ...] = (), *, 
-        returns : type[tuple[RT, *RTs]]
+        self, query : str, *args : SqlValue, returns : type[tuple[RT, *RTs]]
     ) -> Fetch[RT, *RTs]: ...
     def query[RT, *RTs](
             self, 
             query : str, 
-            args : tuple[SqlValue, ...] = (), *, 
+            *args : SqlValue, 
             returns : type[tuple[RT, *RTs]] | None = None
-        ) -> Fetch[RT, *RTs] | Fetch[tuple[Any, ...]]:
+        ) -> Fetch[RT, *RTs] | Fetch[Any, *tuple[Any, ...]]:
         """
         Query table with custom query
 
         Args:
             query (str):
                 SQL query that includes select statement
-            args (tuple[SqlValue, ...] = `()`):
+            *args (SqlValue):
                 Values for parameterized strings (i.e., `'?'`)
             returns (type[tuple[RT, *RTs]] | None = `None`):
                 Types to cast to return values, if `None` - cast to `tuple[Any, ...]`
@@ -288,7 +288,7 @@ class BasicMixin[T, *Ts](ABC):
             ```python
             count, avg = table.query(
                 "SELECT COUNT(idx), AVG(height) FROM Users WHERE (name != ? OR name IS NULL)",
-                ("John",),
+                "John",
                 returns=tuple[int, float],
             ).one()
             ```

@@ -22,7 +22,10 @@ build-backend = "setuptools.build_meta"
 [dependency-groups]
 dev = [
     "black==26.5.1",
+    "isort>=9.0.2",
+    "mypy>=2.4.1",
     "pydoc-markdown>=4.8.2",
+    "ruff>=0.17.7",
 ]
 
 [project.urls]

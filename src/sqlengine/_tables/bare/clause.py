@@ -1,8 +1,8 @@
-from typing import TYPE_CHECKING
-from typing import Self, Sequence
+from collections.abc import Sequence
+from typing import TYPE_CHECKING, Self
 
-from sqlengine._types import SqlValue
 from sqlengine._sql import gen as sql
+from sqlengine._types import SqlValue
 
 if TYPE_CHECKING:
     from .statements.statement import StatementBare
@@ -25,9 +25,9 @@ class Where[T : "StatementBare"]:
         return self._statement
     
     
-    def __call__(self, where_clasuse : str, *args : SqlValue) -> Self:
+    def __call__(self, where_clause : str, *args : SqlValue) -> Self:
         """ Shortcut to custom where clause """
-        return self.custom(where_clasuse, *args)
+        return self.custom(where_clause, *args)
 
     
     def op(self, column : str, value : SqlValue, operator : str) -> Self:
@@ -136,14 +136,16 @@ class Where[T : "StatementBare"]:
 
     
     def __iter__(self):
-        from .statements.select import SelectBare # TODO: This circular import purgatory
+        from .statements.select import (
+            SelectBare,  # TODO: This circular import purgatory
+        )
         if isinstance(self._statement, SelectBare):
             return iter(self._statement)
         raise TypeError
     
 
     def _repr_html_(self) -> str | None:
-        meth = getattr(self._statement, "_repr_html_")
+        meth = self._statement._repr_html_
         if not meth:
             return None 
         return meth()

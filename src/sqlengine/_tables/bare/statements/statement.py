@@ -1,10 +1,10 @@
-from typing import Self
 from abc import ABC, abstractmethod
+from typing import Self
 
-from sqlengine._tables.base.statements import BasicStatement
-from sqlengine._db.connection import BasicManager
-from sqlengine._types import SqlValue
 from sqlengine._core.schema import Schema
+from sqlengine._db.connection import BasicManager
+from sqlengine._tables.base.statements import BasicStatement
+from sqlengine._types import SqlValue
 
 from ..clause import Where
 
@@ -23,7 +23,6 @@ class StatementBare(BasicStatement, ABC):
         """ Reset statement to reuse the object """
         self._where_clause.reset()
         self._reset()
-        return None
 
 
     @property

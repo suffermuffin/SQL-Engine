@@ -1,13 +1,13 @@
 from typing import Self
 
-from sqlengine._sql import gen as sql
+from sqlengine._core.schema import Schema
 from sqlengine._db.connection import BasicManager
+from sqlengine._sql import gen as sql
 from sqlengine._types import SqlValue
 from sqlengine.exceptions import SqlEngineError
-from sqlengine._core.schema import Schema
 
+from ..clause import Check, Compare
 from .statement import MutationalStatementTyped
-from ..clause import Compare, Check
 
 
 class UpdateTyped(MutationalStatementTyped):
@@ -19,7 +19,10 @@ class UpdateTyped(MutationalStatementTyped):
 
     def __call__(self, *setters: Compare | Check) -> Self:
         
-        if not all(setter.op in ("=", "IS NULL") for setter in setters):
+        if not all(
+            isinstance(setter, (Compare, Check)) and setter.op in ("=", "IS NULL")
+            for setter in setters
+        ):
             raise SqlEngineError(
                 "In `__call__` all setters have to be products of `__eq__` operator"
             )
@@ -43,9 +46,9 @@ class UpdateTyped(MutationalStatementTyped):
         upd_cols, upd_args = [], []
 
         for setter in self._setters:
-            clause, arg = self._resolve_setter(setter)
+            clause, args = self._resolve_setter(setter)
             upd_cols.append(clause)
-            upd_args.append(arg[0])
+            upd_args.extend(args)
 
         return upd_cols, upd_args
 

@@ -1,3 +1,3 @@
-from sqlengine._tables.typed import SqlTableMixinTyped, Column
+from sqlengine._tables.typed import Column, SqlTableMixinTyped
 
-__all__ = ["SqlTableMixinTyped", "Column"]
+__all__ = ["Column", "SqlTableMixinTyped"]

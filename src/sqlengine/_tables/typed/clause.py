@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
 from abc import ABC, abstractmethod
+from typing import TYPE_CHECKING
 
 from sqlengine._types import SqlValue
 from sqlengine.exceptions import SqlEngineError
@@ -83,7 +83,7 @@ class Compare[K: Plain | Aggregate](Clause[K]):
         self.col, self.op = col, op
 
     def _get_clause(self) -> str:
-        return f"{self.col._name} {self.op} {self.placeholder}"
+        return f"{self.col.name} {self.op} {self.placeholder}"
 
     def _get_args(self) -> tuple[SqlValue, ...]:
         return self.value
@@ -96,7 +96,7 @@ class Check[K: Plain | Aggregate](Clause[K]):
         self.col, self.op = col, op
 
     def _get_clause(self) -> str:
-        return f"{self.col._name} {self.op}"
+        return f"{self.col.name} {self.op}"
 
     def _get_args(self) -> tuple[SqlValue, ...]:
         return ()
@@ -112,7 +112,7 @@ class Predicated[K: Plain | Aggregate](Clause[K]):
         return self.values
 
     def _get_clause(self) -> str:
-        return f"{self.col._name} {self.expression}"
+        return f"{self.col.name} {self.expression}"
 
         
 class MultiClause[K: Plain | Aggregate](Clause[K]):

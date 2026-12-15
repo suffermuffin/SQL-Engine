@@ -1,18 +1,24 @@
-import unittest
-
-import os
 import logging
+import os
 import sys
+import unittest
 import warnings
 
+from src.tables import (
+    COORDS_DATA,
+    EMPLOYEES_DATA,
+    Coordinates,
+    Employees,
+    Point,
+    coord_schema,
+)
+from src.utils import CHINOOK_URL, download_file, format_logging
+
 from sqlengine import exceptions, schema
-from sqlengine.bare import SqlTableMixinBare, Primary
+from sqlengine.bare import Primary, SqlTableMixinBare
+from sqlengine.typed import Column, SqlTableMixinTyped
 from sqlengine.utils import shared_transaction
-
-from src.utils  import format_logging, download_file, CHINOOK_URL
-from src.tables import Employees, Coordinates, Point
-from src.tables import coord_schema, COORDS_DATA, EMPLOYEES_DATA
-
+from sqlengine.utils.connection import copy_table_to_mem
 
 TEST_DIR   = "temp/"
 CHINOOK_DB = "temp/chinook.db"
@@ -20,7 +26,7 @@ TEST_DB    = "temp/test.db"
 TEST_CSV   = "temp/test.csv"
 LOG_LVL    = os.getenv("LOG_LEVEL", "CRITICAL").upper()
 
-_TEARDOWM = False
+_TEARDOWN = False
 
 
 format_logging(LOG_LVL)
@@ -60,7 +66,7 @@ class TestSqlTable(unittest.TestCase):
                 try:
                     os.rmdir(TEST_DIR)
                 except OSError as e:
-                    warnings.warn(f"Can't remove {TEST_DIR}: {repr(e)}")
+                    warnings.warn(f"Can't remove {TEST_DIR}: {e!r}")
 
         if os.path.exists(TEST_DB):
             os.remove(TEST_DB)
@@ -68,7 +74,7 @@ class TestSqlTable(unittest.TestCase):
         if os.path.exists(TEST_CSV):
             os.remove(TEST_CSV)            
         
-        if _TEARDOWM:
+        if _TEARDOWN:
             remove_test_dir()
 
         logger.info('Teardown complete')
@@ -361,10 +367,10 @@ class TestSqlTable(unittest.TestCase):
         table = self.coord_table
 
         table.insertmany(COORDS_DATA)
-        lenght_init = len(table)
+        length_init = len(table)
         table.delete.where.eq("ID", 0).then.execute()
         length_after = len(table)
-        self.assertEqual(lenght_init - 1, length_after)
+        self.assertEqual(length_init - 1, length_after)
 
         with self.assertRaises(exceptions.TableIndexError):
             table[0]
@@ -947,9 +953,8 @@ class TestSqlTable(unittest.TestCase):
             self.assertEqual([row[0] for row in table.select.where.gt("ID", 2).then], expected_ids)
 
 
-        with table.transaction():
-            with self.assertRaises(ValueError):
-                table.select.fetch.itermany(0)
+        with table.transaction(), self.assertRaises(ValueError):
+            table.select.fetch.itermany(0)
 
     
     def test_select_repr_html(self):
@@ -1050,15 +1055,109 @@ class TestSqlTable(unittest.TestCase):
         table.insertmany(COORDS_DATA)
 
         # Completely custom query
-        rows = table.query("SELECT name, temp FROM Coordinates WHERE ID > ?", (5,)).all()
+        rows = table.query("SELECT name, temp FROM Coordinates WHERE ID > ?", 5).all()
         expected = [(name, temp) for id_, name, _, temp in COORDS_DATA if id_ > 5]
         self.assertEqual(rows, expected)
+
+
+    def test_memory_utils(self):
+        table = Coordinates(":memory:")
+        table.insertmany(COORDS_DATA)
+
+        with shared_transaction(table):
+            self.assertEqual(len(table), len(COORDS_DATA))
+            table.delete.where.eq("ID", 0).then.execute()
+
+        self.assertEqual(len(table), len(COORDS_DATA) - 1)
+
+        copy = copy_table_to_mem(table)
+        self.assertEqual(copy.select.fetch.all(), table.select.fetch.all())
+
+
+    def test_select_reset(self):
+        select = self.coord_table.select
+        clean  = repr(select)
+
+        select("name").group_by("name").order_by("name").limit(1)
+        select.where.gt("ID", 1)
+        select.having.gt("COUNT(*)", 1)
+        self.assertNotEqual(repr(select), clean)
+
+        select.reset()
+        self.assertEqual(repr(select), clean)
+
+
+    def test_upsert_only_primary(self):
+
+        class OnlyPrimary(SqlTableMixinBare):
+            ID : Primary[int]
+
+        table = OnlyPrimary(":memory:")
+        table.upsert(1)
+        table.upsert(1)
+        self.assertEqual(table.select.fetch.all(), [(1,)])
+
+
+    def test_repr_html_missing_table(self):
+        table = Coordinates(":memory:").drop(True)
+        self.assertIsNone(table._repr_html_())
+
+
+class TestTypedTable(unittest.TestCase):
+
+    class Users(SqlTableMixinTyped[int, str, int | None]):
+        ID   = Column(int, primary=True)
+        name = Column(str)
+        boss = Column(int, nullable=True)
+
+
+    def setUp(self) -> None:
+        self.table = self.Users(":memory:")
+        self.table.insertmany([(1, "a", None), (2, "b", 1), (3, "b", 1), (4, "c", 2)])
+
+
+    def test_group_by_having(self):
+        U = self.Users
+        rows = self.table.select(U.name, U.ID.count())\
+            .where(U.ID > 1)\
+            .group_by(U.name)\
+            .having(U.ID.count() > 1)\
+            .fetch.all()
+
+        self.assertEqual(rows, [("b", 2)])
+
+
+    def test_update(self):
+        U, table = self.Users, self.table
+
+        def row():
+            return table.select.where(U.ID == 4).fetch.one()
+
+        # column to column, mixed with a plain value
+        table.update(U.boss == U.ID, U.name == "new").where(U.ID == 4).execute()
+        self.assertEqual(row(), (4, "new", 4))
+
+        table.update(U.boss == None).where(U.ID == 4).execute()
+        self.assertEqual(row(), (4, "new", None))
+
+        for setter in (U.boss > 1, U.boss.in_([1])):
+            with self.assertRaises(exceptions.SqlEngineError):
+                table.update(setter) # type: ignore[test]
+
+
+    def test_clause_errors(self):
+        with self.assertRaises(TypeError):
+            self.Users.name.in_("abc")
+
+        # column that was never bound to a table has no name
+        with self.assertRaises(ValueError):
+            (Column(int) > 3).build()
 
 
 if __name__ == '__main__':
     
     if "--teardown-all" in sys.argv:
-        _TEARDOWM = True
+        _TEARDOWN = True
         sys.argv.remove("--teardown-all")
     
     unittest.main()

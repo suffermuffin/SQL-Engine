@@ -1,12 +1,13 @@
 from __future__ import annotations
+
 from typing import Any, overload
 
 from sqlengine._types import SqlValue
 from sqlengine.exceptions import TableIndexError
 
-from .statements.select import SelectTyped
-from .column import _Column
 from .clause import Clause, Plain
+from .column import _Column
+from .statements.select import SelectTyped
 
 
 class GetItemBuilder[T : SqlValue, *Ts]:
@@ -135,12 +136,12 @@ class GetItemBuilder[T : SqlValue, *Ts]:
 
         if isinstance(key, tuple):
             if not all(isinstance(v, _Column) for v in key) or len(key) < 1:
-                raise TableIndexError("Keys in tuple for __get_item__ must be `_BasicCol`")
+                raise TableIndexError("Keys in tuple for `__getitem__` must be columns")
 
             return self.select(*key)
 
         if not isinstance(key, slice):
-            raise TableIndexError(f"Unexpected key type in __get_item__: {type(key)}")
+            raise TableIndexError(f"Unexpected key type in `__getitem__`: {type(key)}")
 
         cols, clause, step = key.start, key.stop, key.step
 
@@ -154,7 +155,7 @@ class GetItemBuilder[T : SqlValue, *Ts]:
 
         elif isinstance(cols, tuple):
             if not all(isinstance(v, _Column) for v in cols) or len(cols) < 1:
-                raise TableIndexError("Keys in tuple for __get_item__ must be `_BasicCol`")
+                raise TableIndexError("Keys in tuple for `__getitem__` must be columns")
             rcols = cols
 
         else:

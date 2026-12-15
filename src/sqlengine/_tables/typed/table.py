@@ -2,15 +2,10 @@ from sqlengine._types import SqlValue
 
 from ..base.table import BasicMixin
 from ._routines import get_dunders
-
 from .column import Column
-from .table_stubs import GetItemBuilder
+from .statements import DeleteTyped, SelectBuilder, UpdateTyped
 from .statements.select_stubs import SelectBuilder
-from .statements import (
-    SelectBuilder,
-    UpdateTyped,
-    DeleteTyped,
-)
+from .table_stubs import GetItemBuilder
 
 
 class SqlTableMixinTyped[T : SqlValue, *Ts](GetItemBuilder[T, *Ts], BasicMixin[T, *Ts], abstract=True):
@@ -26,7 +21,6 @@ class SqlTableMixinTyped[T : SqlValue, *Ts](GetItemBuilder[T, *Ts], BasicMixin[T
         cls.__sqltypes__  = dunders["sqltypes"]
         cls.__pytypes__   = dunders["pytypes"]
         cls.__columns__   = dunders["columns"]
-        return None
 
 
     @property

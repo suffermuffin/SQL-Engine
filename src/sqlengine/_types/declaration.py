@@ -1,6 +1,6 @@
 from typing import Any
-from .custom import CustomType
 
+from .custom import CustomType
 
 type SqlValue   = None | str | int | float | bytes | CustomType
 type SqlRow     = tuple[SqlValue, ...]

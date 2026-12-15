@@ -1,12 +1,13 @@
-from typing import Self, Any, Sequence
+from collections.abc import Sequence
+from typing import Any, Self
 
 from sqlengine._core.schema import Schema
 from sqlengine._db.connection import BasicManager
 
-from .statement import StatementTyped
-from ..column import Column, AgrColumn, _Column
-from ..clause import Plain, Aggregate, Clause
 from ...base.statements import BasicSelect
+from ..clause import Aggregate, Clause, Plain
+from ..column import AgrColumn, Column, _Column
+from .statement import StatementTyped
 
 
 class SelectTyped[T, *Ts](StatementTyped, BasicSelect[T, *Ts]):

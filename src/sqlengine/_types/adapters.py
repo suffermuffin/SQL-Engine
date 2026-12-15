@@ -1,21 +1,21 @@
 """ Translation module between python and sqlite3 types """
-from types import UnionType, NoneType
-from typing import Iterable, get_args
-from sqlite3 import register_converter, register_adapter
+from collections.abc import Iterable
+from sqlite3 import register_adapter, register_converter
+from types import NoneType, UnionType
+from typing import get_args
+
+from sqlengine._config import (
+    SQL_BOOL,
+    SQL_BYTES,
+    SQL_FLOAT,
+    SQL_INT,
+    SQL_NOT_NULL,
+    SQL_STR,
+)
+from sqlengine.exceptions import SqlEngineError
 
 from .custom import CustomType
 from .utils import is_custom_type
-
-from sqlengine.exceptions import SqlEngineError
-from sqlengine._config import (
-    SQL_INT,
-    SQL_FLOAT,
-    SQL_STR,
-    SQL_BYTES,
-    SQL_BOOL,
-    SQL_NOT_NULL
-)
-
 
 # https://docs.python.org/3/library/sqlite3.html#sqlite-and-python-types
 _TYPES_MAP : dict[type, str] = {

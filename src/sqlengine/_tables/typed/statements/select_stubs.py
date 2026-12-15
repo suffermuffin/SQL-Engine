@@ -1,11 +1,11 @@
 from typing import Any, overload, override
 
+from sqlengine._tables.bare.statements import SelectBare
 from sqlengine._types import SqlValue
 
+from ..clause import Aggregate, Clause, Plain
+from ..column import AgrColumn, Column, _Column
 from .select import SelectTyped
-from ..column import Column, AgrColumn, _Column
-from ..clause import Clause, Plain, Aggregate
-from sqlengine._tables.bare.statements import SelectBare
 
 
 class SelectBuilder[T, *Ts](SelectTyped[T, *Ts]):
@@ -141,7 +141,7 @@ class SelectBuilder[T, *Ts](SelectTyped[T, *Ts]):
     def __call__(self, *cols: _Column[Any, Any]) -> SelectTyped[T, *Ts]: ...
     
     @overload
-    def __call__(self, *cols: str) -> SelectBare[Any, tuple[Any, ...]]: ...
+    def __call__(self, *cols: str) -> SelectBare[Any, *tuple[Any, ...]]: ...
 
     def __call__(self, *cols):
 

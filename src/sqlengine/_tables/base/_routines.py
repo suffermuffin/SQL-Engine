@@ -1,5 +1,5 @@
-from typing import TYPE_CHECKING
 from collections import Counter
+from typing import TYPE_CHECKING
 
 from sqlengine.exceptions import TableDeclarationError
 
@@ -49,4 +49,3 @@ def validate_attributes(cls : "type[BasicMixin]") -> None:
             f"Columns {duplicates} have duplicates in declarations"
         )
 
-    return None

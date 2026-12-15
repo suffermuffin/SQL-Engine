@@ -1,7 +1,7 @@
-import os
-import sys
-import subprocess
 import logging
+import os
+import subprocess
+import sys
 
 # Creds to https://github.com/lerocha
 CHINOOK_URL = "https://github.com/lerocha/chinook-database/raw/refs/heads/master/ChinookDatabase/DataSources/Chinook_Sqlite.sqlite"

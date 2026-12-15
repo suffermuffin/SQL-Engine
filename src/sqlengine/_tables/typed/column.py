@@ -1,15 +1,16 @@
 from __future__ import annotations
 
-from typing import Sequence, overload, Literal, Any, Never
-from typing_extensions import deprecated
 from abc import ABC
+from collections.abc import Sequence
+from typing import Any, Literal, Never, overload
 
-from sqlengine._types import SqlValue
 from sqlengine._sql import gen as sql
+from sqlengine._types import SqlValue
 from sqlengine._types.adapters import pytype_to_sqltype
+from sqlengine._types.shims import deprecated
+from sqlengine._types.utils import assert_str_seq
 
-from .clause import Check, Compare, Predicated
-from .clause import Plain, Aggregate
+from .clause import Aggregate, Check, Compare, Plain, Predicated
 
 
 class _Column[CT: SqlValue, K : Plain | Aggregate](ABC):
@@ -121,6 +122,8 @@ class _Column[CT: SqlValue, K : Plain | Aggregate](ABC):
             self, values : Sequence[CT | _Column[CT, K2]]
         ) -> Predicated[K | K2]:
 
+        assert_str_seq(values)
+
         vals  = []
         stubs = []
 
@@ -137,7 +140,7 @@ class _Column[CT: SqlValue, K : Plain | Aggregate](ABC):
 
 
     def between(self, start : CT, stop : CT) -> Predicated[K]:
-        return Predicated(self, f"BETWEEN ? AND ?", start, stop)
+        return Predicated(self, "BETWEEN ? AND ?", start, stop)
 
 
 
@@ -155,13 +158,13 @@ class Column[CT: SqlValue](_Column[CT, Plain]):
 
     Args:
         type_ (type[SqlValue]):
-            Python type that represents Column type; sqltype is infered from it
+            Python type that represents Column type; sqltype is inferred from it
         primary (bool = `False`):
             If `True`, this column will be declared as primary key
         nullable (bool = `False`):
             If `False`, will be declared as `<name> <sqltype> NOT NULL`
         name (str | None = `None`):
-            Name of the column in table; if `None`, will be infered from the owner's
+            Name of the column in table; if `None`, will be inferred from the owner's
             attribute name
 
     Example:

@@ -1,8 +1,9 @@
+from sqlengine._sql import gen as sql
 from sqlengine._types import SqlValue
 from sqlengine.exceptions import SqlEngineError
-from sqlengine._sql import gen as sql
 
 from .statement import MutationalStatementBare
+
 
 class DeleteBare(MutationalStatementBare):
 

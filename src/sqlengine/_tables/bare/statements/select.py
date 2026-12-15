@@ -1,11 +1,12 @@
-from typing import Self, Sequence
+from collections.abc import Sequence
+from typing import Self
 
-from sqlengine._db.connection import BasicManager
 from sqlengine._core.schema import Schema
+from sqlengine._db.connection import BasicManager
 
+from ...base import BasicSelect
+from ..clause import Where
 from .statement import StatementBare
-from ..clause   import Where
-from ...base    import BasicSelect
 
 
 class SelectBare[T, *Ts](StatementBare, BasicSelect[T, *Ts]):
@@ -70,11 +71,11 @@ class SelectBare[T, *Ts](StatementBare, BasicSelect[T, *Ts]):
     
     
     def _reset(self) -> None:
-        self._columns   = []
-        self._order_by  = []
-        self._group_by  = []
-        self._aggregate = None
-        self._limit     = None
+        self._columns  = []
+        self._order    = []
+        self._group_by = []
+        self._limit    = None
+        self._having_clause.reset()
 
 
     def _resolve_columns(self) -> list[str]:

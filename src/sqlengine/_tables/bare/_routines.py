@@ -1,11 +1,9 @@
 import inspect
-
-from typing import get_origin, get_args
-from typing import TYPE_CHECKING, Any
-
-from sqlengine.exceptions import TableDeclarationError
+from typing import TYPE_CHECKING, Any, get_args, get_origin
 
 from sqlengine._types.adapters import pytype_to_sqltype
+from sqlengine.exceptions import TableDeclarationError
+
 from .primary import Primary
 
 if TYPE_CHECKING:

@@ -1,7 +1,8 @@
+from collections.abc import Sequence
 from html import escape
-from typing import Sequence
 
 from sqlengine._config import HTML_LIMIT
+
 
 def to_html(
         columns : Sequence[str], 

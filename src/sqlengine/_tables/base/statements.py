@@ -1,11 +1,12 @@
 from abc import ABC, abstractmethod
-from typing import Iterator, Sequence, Self, Any
+from collections.abc import Iterator, Sequence
+from typing import Self
 
-from sqlengine._db.connection import BasicManager
 from sqlengine._core.schema import Schema
+from sqlengine._db.connection import BasicManager
 from sqlengine._db.fetch import Fetch
-from sqlengine._types import SqlValue
 from sqlengine._sql.query import SelectQuery
+from sqlengine._types import SqlValue
 
 from .clause import ClauseProtocol
 
@@ -110,16 +111,5 @@ class BasicSelect[T, *Ts](BasicStatement, ABC):
 
 
     def __iter__(self) -> Iterator[tuple[T, *Ts]]:
-        """ 
-        Select statement rows iterator, same as `fetch.iter()`.
-        Requires an open transaction.
-
-        Example:
-        
-        ```python
-        with table.transaction():
-            for row in table.select.where.gt("Age", 30):
-                process_row(row)
-        ```
-        """
+        """ Select statement rows iterator, same as `fetch.iter()` """
         return iter(self.fetch)

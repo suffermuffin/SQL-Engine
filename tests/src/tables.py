@@ -1,4 +1,4 @@
-from sqlengine.bare import SqlTableMixinBare, Primary
+from sqlengine.bare import Primary, SqlTableMixinBare
 from sqlengine.schema import Schema
 
 

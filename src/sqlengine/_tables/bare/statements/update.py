@@ -1,9 +1,9 @@
 from typing import Self
 
-from sqlengine._types import SqlValue
-from sqlengine._sql import gen as sql
-from sqlengine._db.connection import BasicManager
 from sqlengine._core.schema import Schema
+from sqlengine._db.connection import BasicManager
+from sqlengine._sql import gen as sql
+from sqlengine._types import SqlValue
 
 from .statement import MutationalStatementBare
 

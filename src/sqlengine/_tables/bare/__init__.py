@@ -1,5 +1,5 @@
-from .table import SqlTableMixinBare
-from .statements import SelectBare, DeleteBare, UpdateBare
 from .primary import Primary
+from .statements import DeleteBare, SelectBare, UpdateBare
+from .table import SqlTableMixinBare
 
-__all__ = ["SqlTableMixinBare", "SelectBare", "DeleteBare", "UpdateBare", "Primary"]
+__all__ = ["DeleteBare", "Primary", "SelectBare", "SqlTableMixinBare", "UpdateBare"]

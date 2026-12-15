@@ -1,22 +1,15 @@
-import sqlite3
 import logging
 import os
-import weakref
+import sqlite3
 import uuid
-
-from pathlib import Path
+import weakref
 from abc import ABC, abstractmethod
-from typing import overload
-from typing import (
-    Literal, Sequence, 
-    Callable, Any, Self
-)
+from collections.abc import Callable, Sequence
+from pathlib import Path
+from typing import Any, Literal, Self, overload
 
-from sqlengine._types import SqlValue, SqlRow, FetchRow
-from sqlengine.exceptions import (
-    TransactionError, SqlEngineError
-)
-
+from sqlengine._types import FetchRow, SqlRow, SqlValue
+from sqlengine.exceptions import SqlEngineError, TransactionError
 
 logger = logging.getLogger("sqlengine")
 logger.setLevel(os.getenv("SQL_ENGINE_LOG_LEVEL", "WARNING").upper())
@@ -235,7 +228,7 @@ class BasicManager(SqliteIO, ABC):
 class ConnectionManager(BasicManager):
     """ 
     Outside transaction connection manager for sqlite3. 
-    Every query is commited on execute.
+    Every query is committed on execute.
     
     Args:
         database (str | Path): 

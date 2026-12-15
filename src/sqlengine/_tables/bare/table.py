@@ -1,15 +1,12 @@
 import logging
-
 from typing import overload
 
-from sqlengine.exceptions import TableIndexError
 from sqlengine._types import FetchRow, SqlValue
-
-from ._routines import get_dunders
-from .statements import SelectBare, UpdateBare, DeleteBare
+from sqlengine.exceptions import TableIndexError
 
 from ..base import BasicMixin
-
+from ._routines import get_dunders
+from .statements import DeleteBare, SelectBare, UpdateBare
 
 logger = logging.getLogger("sqlengine")
 
@@ -55,7 +52,6 @@ class SqlTableMixinBare[T : SqlValue, *Ts](BasicMixin[T, *Ts], abstract=True):
         cls.__primary__   = dunders["primary"]
         cls.__sqltypes__  = dunders["sqltypes"]
         cls.__pytypes__   = dunders["pytypes"]
-        return None
 
     
     @overload
@@ -74,7 +70,7 @@ class SqlTableMixinBare[T : SqlValue, *Ts](BasicMixin[T, *Ts], abstract=True):
 
         if len(self.primary) > 1 and not (isinstance(key, tuple) and len(key) == len(self.primary)):
             raise TableIndexError(
-                "`key` expected to be a tuple of equal legth to "
+                "`key` expected to be a tuple of equal length to "
                 "`primary` for multi index tables"
             )
             
@@ -104,7 +100,7 @@ class SqlTableMixinBare[T : SqlValue, *Ts](BasicMixin[T, *Ts], abstract=True):
 
             if not (isinstance(start, int) and isinstance(stop, int)):
                 raise TableIndexError(
-                    "Looks like like `primary` key "
+                    "Looks like `primary` key "
                     "is not integer type, or you passed non-integer slice"
                 )
             

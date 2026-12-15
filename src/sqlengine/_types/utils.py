@@ -1,6 +1,8 @@
-from typing import TypeGuard, Sequence
+from collections.abc import Sequence
+from typing import Any, TypeGuard
 
 from .custom import CustomType
+
 
 def is_custom_type(type_: type | type[CustomType]) -> TypeGuard[type[CustomType]]:
     """ returns `True` if passed type follows `CustomType` protocol """
@@ -12,7 +14,7 @@ def is_custom_type(type_: type | type[CustomType]) -> TypeGuard[type[CustomType]
     )
 
 
-def assert_str_seq(*val : Sequence[str]):
+def assert_str_seq(*val : Sequence[Any]):
     """ Raises TypeError if Sequence[str] is plain str """
     for v in val:
         if isinstance(v, str):

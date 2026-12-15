@@ -1,7 +1,8 @@
-from typing import Sequence
+from collections.abc import Sequence
 
 from sqlengine._types import SqlValue
 from sqlengine._types.utils import assert_str_seq
+
 from .gen import format_list, quote
 
 

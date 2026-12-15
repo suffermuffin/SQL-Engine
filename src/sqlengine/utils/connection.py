@@ -3,8 +3,8 @@ import sqlite3
 from collections.abc import Generator
 from contextlib import contextmanager
 
-from sqlengine._tables.base import BasicMixin
 from sqlengine._db.connection import ConnectionManager, TransactionManager
+from sqlengine._tables.base import BasicMixin
 from sqlengine.exceptions import NestedTransactionError, SqlEngineError
 
 
@@ -46,7 +46,7 @@ def shared_transaction(*tables: BasicMixin, autocommit: bool = True) -> Generato
     for m in owners:
         params["detect_types"] |= m.params.get("detect_types", 0)
 
-    with TransactionManager(tables[0].database, autocommit, **params) as tx:
+    with TransactionManager(owners[0].database, autocommit, **params) as tx:
         for t in tables:
             t._connection_manager = tx
         try:
@@ -62,7 +62,7 @@ def copy_table_to_mem[T: BasicMixin](source: T) -> T:
         raise ValueError(source.tablename)
 
     mem = ConnectionManager(":memory:", **source.connection.params)
-    src = sqlite3.connect(source.database, uri=True)
+    src = sqlite3.connect(source.connection.database, uri=True)
     
     try:
         (ddl,) = src.execute(

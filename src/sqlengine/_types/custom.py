@@ -1,6 +1,7 @@
 """ Custom type protocol """
 from typing import Protocol, Self
 
+
 class CustomType(Protocol):
     
     @classmethod

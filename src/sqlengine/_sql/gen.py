@@ -1,7 +1,7 @@
-from typing import Sequence, Iterable
+from collections.abc import Iterable, Sequence
 
-from sqlengine.exceptions import SqlEngineError
 from sqlengine._types.utils import assert_str_seq
+from sqlengine.exceptions import SqlEngineError
 
 
 def quote(name : str) -> str:
@@ -9,7 +9,7 @@ def quote(name : str) -> str:
     return '"' + name.replace('"', '""') + '"'
 
 
-def resolve_columns(names : Sequence[str], known : Sequence[str]) -> list[str]:
+def resolve_columns(names : Iterable, known : Sequence[str]) -> list[str]:
     """
     Checks that every name in `names` is a column from `known` and returns them
     spelled as declared. Matching is case-insensitive, same as in SQLite.
@@ -18,7 +18,7 @@ def resolve_columns(names : Sequence[str], known : Sequence[str]) -> list[str]:
     that matches no column as a string literal, so a typo would silently become
     an always-true or always-false condition instead of an error.
     """
-    assert_str_seq(names, known)
+    assert_str_seq(known)
     canonical = {col.lower() : col for col in known}
     resolved  : list[str] = []
     unknown   : list[str] = []
@@ -111,9 +111,6 @@ def upsert(tablename : str, columns : Sequence[str], conflict_key : Sequence[str
     """
     assert_str_seq(columns, conflict_key)
 
-    if isinstance(columns, str) or isinstance(conflict_key, str):
-        raise ValueError("Expected list-like sequense, not `str`")
-
     placeholder  = values_placeholder(len(columns))
     non_primary  = set(columns) - set(conflict_key)
     updated_list = [f"{col}=excluded.{col}" for col in non_primary]
@@ -122,9 +119,11 @@ def upsert(tablename : str, columns : Sequence[str], conflict_key : Sequence[str
     updated_str = format_list(updated_list, False)
     primary_str = format_list(conflict_key)
 
+    # Nothing to update if only primary keys are provided
+    action = f"DO UPDATE SET {updated_str}" if updated_list else "DO NOTHING"
+
     query = (
         f"INSERT INTO {tablename} {columns_str} VALUES {placeholder} "
-        f"ON CONFLICT {primary_str} "
-        f"DO UPDATE SET {updated_str};"
+        f"ON CONFLICT {primary_str} {action};"
     )
     return query

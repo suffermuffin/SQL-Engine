@@ -1,13 +1,12 @@
 import sqlite3
+from collections.abc import Iterator
+from typing import cast, overload
 
-from typing import Iterator, cast, overload
-
-from sqlengine.exceptions import TableIndexError
-
+from sqlengine._config import HTML_LIMIT
+from sqlengine._core.repr import to_html
 from sqlengine._db.connection import BasicManager
 from sqlengine._types import SqlValue
-from sqlengine._core.repr import to_html
-from sqlengine._config import HTML_LIMIT
+from sqlengine.exceptions import TableIndexError
 
 
 class Fetch[T, *Ts]:
@@ -107,14 +106,13 @@ class Fetch[T, *Ts]:
 
     def iter(self) -> Iterator[tuple[T, *Ts]]:
         """
-        Iterate over rows one by one. Requires an open transaction.
+        Iterate over rows one by one, without loading all of them into memory.
 
         Example:
 
         ```python
-        with table.transaction():
-            for row in table.select.where.gt("Age", 30).then.fetch.iter():
-                process_row(row)
+        for row in table.select.fetch.iter():
+            process_row(row)
         ```
         """
         cursor = self._open_cursor()
@@ -128,7 +126,7 @@ class Fetch[T, *Ts]:
 
     def itermany(self, size : int) -> Iterator[list[tuple[T, *Ts]]]:
         """
-        Iterate over rows in batches of `size`. Requires an open transaction.
+        Iterate over rows in batches of `size`, without loading all of them into memory.
 
         Args:
             size (int): Number of rows in each batch (the last one may be smaller)
@@ -136,9 +134,8 @@ class Fetch[T, *Ts]:
         Example:
 
         ```python
-        with table.transaction():
-            for batch in table.select.fetch.itermany(1000):
-                process_batch(batch)
+        for batch in table.select.fetch.itermany(1000):
+            process_batch(batch)
         ```
         """
         if size < 1:

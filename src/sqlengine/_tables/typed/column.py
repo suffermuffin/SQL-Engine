@@ -52,7 +52,13 @@ class _Column[CT: SqlValue, K : Plain | Aggregate](ABC):
     @overload
     def __eq__(self, other: None) ->  Check: ... 
     @overload
-    def __eq__[K2 : Plain | Aggregate](self, other: CT | _Column[CT, K2]) -> Compare[K | K2]: ...
+    def __eq__[K2 : Plain | Aggregate](
+        self, other: CT | _Column[CT, K2] | _Column[CT | None, K2]
+    ) -> Compare[K | K2]: ...
+    @overload
+    def __eq__[N : SqlValue, K2 : Plain | Aggregate](
+        self: _Column[N | None, K], other: _Column[N, K2]
+    ) -> Compare[K | K2]: ...
     @overload
     @deprecated("Comparing a column with a value of the wrong type")
     def __eq__(self, other: object) -> Never: ...
@@ -65,7 +71,13 @@ class _Column[CT: SqlValue, K : Plain | Aggregate](ABC):
     @overload
     def __ne__(self, other: None) ->  Check: ... 
     @overload
-    def __ne__[K2 : Plain | Aggregate](self, other: CT | _Column[CT, K2]) -> Compare[K | K2]: ...
+    def __ne__[K2 : Plain | Aggregate](
+        self, other: CT | _Column[CT, K2] | _Column[CT | None, K2]
+    ) -> Compare[K | K2]: ...
+    @overload
+    def __ne__[N : SqlValue, K2 : Plain | Aggregate](
+        self: _Column[N | None, K], other: _Column[N, K2]
+    ) -> Compare[K | K2]: ...
     @overload
     @deprecated("Comparing a column with a value of the wrong type")
     def __ne__(self, other: object) -> Never: ...
@@ -80,7 +92,9 @@ class _Column[CT: SqlValue, K : Plain | Aggregate](ABC):
     @deprecated("Ordering comparison with None is always NULL; use `== None` for IS NULL")
     def __gt__(self, other: None) -> Never: ...
     @overload
-    def __gt__[K2 : Plain | Aggregate](self, other: CT | _Column[CT, K2]) -> Compare[K | K2]: ...
+    def __gt__[K2 : Plain | Aggregate](
+        self, other: CT | _Column[CT, K2] | _Column[CT | None, K2]
+    ) -> Compare[K | K2]: ...
     def __gt__(self, other : CT | _Column | None) -> Compare:
         return Compare(self, ">", other)
 
@@ -89,7 +103,9 @@ class _Column[CT: SqlValue, K : Plain | Aggregate](ABC):
     @deprecated("Ordering comparison with None is always NULL; use `== None` for IS NULL")
     def __ge__(self, other: None) -> Never: ...
     @overload
-    def __ge__[K2 : Plain | Aggregate](self, other: CT | _Column[CT, K2]) -> Compare[K | K2]: ...
+    def __ge__[K2 : Plain | Aggregate](
+        self, other: CT | _Column[CT, K2] | _Column[CT | None, K2]
+    ) -> Compare[K | K2]: ...
     def __ge__(self, other: CT | _Column | None) -> Compare:
         return Compare(self, ">=", other)
 
@@ -98,7 +114,9 @@ class _Column[CT: SqlValue, K : Plain | Aggregate](ABC):
     @deprecated("Ordering comparison with None is always NULL; use `== None` for IS NULL")
     def __lt__(self, other: None) -> Never: ...
     @overload
-    def __lt__[K2 : Plain | Aggregate](self, other: CT | _Column[CT, K2]) -> Compare[K | K2]: ...
+    def __lt__[K2 : Plain | Aggregate](
+        self, other: CT | _Column[CT, K2] | _Column[CT | None, K2]
+    ) -> Compare[K | K2]: ...
     def __lt__(self, other: CT | _Column | None) -> Compare:
         return Compare(self, "<", other)
 
@@ -107,7 +125,9 @@ class _Column[CT: SqlValue, K : Plain | Aggregate](ABC):
     @deprecated("Ordering comparison with None is always NULL; use `== None` for IS NULL")
     def __le__(self, other: None) -> Never: ...
     @overload
-    def __le__[K2 : Plain | Aggregate](self, other: CT | _Column[CT, K2]) -> Compare[K | K2]: ...
+    def __le__[K2 : Plain | Aggregate](
+        self, other: CT | _Column[CT, K2] | _Column[CT | None, K2]
+    ) -> Compare[K | K2]: ...
     def __le__(self, other: CT | _Column | None) -> Compare:
         return Compare(self, "<=", other)
 
@@ -119,7 +139,7 @@ class _Column[CT: SqlValue, K : Plain | Aggregate](ABC):
 
 
     def in_[K2 : Plain | Aggregate](
-            self, values : Sequence[CT | _Column[CT, K2]]
+            self, values : Sequence[CT | _Column[CT, K2] | _Column[CT | None, K2]]
         ) -> Predicated[K | K2]:
 
         assert_str_seq(values)

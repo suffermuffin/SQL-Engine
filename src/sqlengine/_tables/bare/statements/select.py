@@ -91,7 +91,7 @@ class SelectBare[T, *Ts](StatementBare, BasicSelect[T, *Ts]):
             .set_cols(self._columns)\
             .set_aggr(self._aggregate)\
             .set_where((where_clause, args) if where_clause else None)\
-            .set_group_by(self._group_by)\
+            .set_group(self._group_by)\
             .set_order(self._order)\
             .set_limit(self._limit)
 

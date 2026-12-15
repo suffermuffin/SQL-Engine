@@ -7,9 +7,9 @@ from sqlengine._db.fetch import Fetch
 from sqlengine._sql.query import SelectQuery
 
 from .statement import StatementTyped
-from ..column import Column, AgrColumn, _BasicCol
-from ..clause import Plain, Aggregate
-from sqlengine._tables.base.statements import BasicSelect
+from ..column import Column, AgrColumn, _Column
+from ..clause import Plain, Aggregate, Clause
+from ...base.statements import BasicSelect
 
 
 class SelectTyped[T, *Ts](StatementTyped, BasicSelect[T, *Ts]):
@@ -17,24 +17,30 @@ class SelectTyped[T, *Ts](StatementTyped, BasicSelect[T, *Ts]):
     
     def __init__(self, connection: BasicManager, tableschema: Schema) -> None:
         super().__init__(connection, tableschema)
-        self._columns  : tuple[_BasicCol[Any, Plain | Aggregate], ...]   = ()
-        self._group_by : tuple[Column, ...]            = ()
-        self._order    : dict[Column | AgrColumn, bool]   = {}
-        self._limit    : tuple[int, int | None] | None = None
+        self._columns  : tuple[_Column[Any, Plain | Aggregate], ...] = ()
+        self._group_by : tuple[Column, ...]                            = ()
+        self._order    : list[tuple[Column | AgrColumn, bool]]         = []
+        self._limit    : tuple[int, int | None] | None                 = None
+        self._having   : Clause[Plain | Aggregate] | None              = None
 
 
-    def __call__(self, *columns : _BasicCol) -> Self:
+    def __call__(self, *columns : _Column) -> Self:
         self._columns = columns
         return self
 
 
     def order_by(self, column : Column | AgrColumn, ascending : bool = True) -> Self:
-        self._order[column] = ascending
+        self._order.append((column, ascending))
         return self
 
 
     def group_by(self, *columns : Column):
         self._group_by = columns
+        return self
+
+
+    def having(self, clause : Clause[Plain | Aggregate]):
+        self._having = clause
         return self
 
 
@@ -51,14 +57,20 @@ class SelectTyped[T, *Ts](StatementTyped, BasicSelect[T, *Ts]):
         return [col.name for col in self._group_by]
 
     
-    def _rclause(self) -> tuple[str, tuple[SqlValue, ...]] | None:
-        if self._clause is None:
+    def _rwhere(self) -> tuple[str, tuple[SqlValue, ...]] | None:
+        if self._where is None:
             return None
-        return self._clause.build()
+        return self._where.build()
+
+
+    def _rhaving(self) -> tuple[str, tuple[SqlValue, ...]] | None:
+        if self._having is None:
+            return None
+        return self._having.build()
 
     
     def _rorder(self) -> list[tuple[str, bool]]:
-        return [(col.name, is_asc) for col, is_asc in self._order.items()]
+        return [(col.name, is_asc) for col, is_asc in self._order]
 
 
     def _build(self) -> tuple[str, tuple[SqlValue, ...]]:
@@ -67,8 +79,9 @@ class SelectTyped[T, *Ts](StatementTyped, BasicSelect[T, *Ts]):
 
         builder\
             .set_cols(self._rcols_str())\
-            .set_where(self._rclause())\
-            .set_group_by(self._rgroups())\
+            .set_where(self._rwhere())\
+            .set_group(self._rgroups())\
+            .set_having(self._rhaving())\
             .set_order(self._rorder())\
             .set_limit(self._limit)
 

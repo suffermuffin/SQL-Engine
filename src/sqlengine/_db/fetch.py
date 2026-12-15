@@ -75,7 +75,7 @@ class Fetch[T, *Ts]:
         if len(out) != 1:
             raise TableIndexError(
                 "Expected exactly one row to be fetched, "
-                f"but got {'0' if len(out) < 1 else 'more than 1'}"
+                f"but got {'0' if len(out) < 1 else f'{len(out)}'}"
             )
 
         return out[0]

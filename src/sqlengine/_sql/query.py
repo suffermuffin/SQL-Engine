@@ -9,9 +9,10 @@ class SelectQuery:
     def __init__(self, tablename : str) -> None:
         self.tablename = tablename
 
-        self._where     : tuple[str | None, tuple[SqlValue, ...]] | None = None
-        self._limit     : tuple[int, int | None] | None                  = None
-        self._aggregate : str | None                                     = None
+        self._where     : tuple[str, tuple[SqlValue, ...]] | None = None
+        self._having    : tuple[str, tuple[SqlValue, ...]] | None = None
+        self._limit     : tuple[int, int | None] | None           = None
+        self._aggregate : str | None                              = None
 
         self._columns   : list[str]              = []
         self._orders    : list[tuple[str, bool]] = []
@@ -33,12 +34,17 @@ class SelectQuery:
         return self
 
 
-    def set_group_by(self, columns : Sequence[str]):
+    def set_group(self, columns : Sequence[str]):
         
         if isinstance(columns, str):
             raise TypeError("Expected list-like sequence, not `str`")
 
         self._group_by.extend(columns)
+        return self
+
+
+    def set_having(self, clause_args : tuple[str, tuple[SqlValue, ...]] | None):
+        self._having = clause_args
         return self
 
 
@@ -60,10 +66,11 @@ class SelectQuery:
 
     @property
     def sorted_args(self):
-        "where -> limit"
-        where  = self._where[1] if self._where is not None else ()
+        "WHERE -> HAVING -> LIMIT"
+        where  = self._where[1]  if self._where  is not None else ()
+        having = self._having[1] if self._having is not None else ()
         limits = (v for v in self._limit if v is not None) if self._limit is not None else ()
-        return (*where, *limits)
+        return (*where, *having, *limits)
 
 
     def rcolumns(self, expression : str):
@@ -79,7 +86,7 @@ class SelectQuery:
 
 
     def rwhere(self, expression : str):
-        if self._where is None:
+        if self._where is None or not self._where[0]:
             return expression
         clause = self._where[0]
         return f"{expression} WHERE {clause}"
@@ -90,6 +97,13 @@ class SelectQuery:
             return expression
 
         return f"{expression} GROUP BY {format_list(self._group_by, brackets=False)}"
+
+
+    def rhaving(self, expression : str):
+        if self._having is None or not self._having[0]:
+            return expression
+        clause = self._having[0]
+        return f"{expression} HAVING {clause}"
 
 
     def rorder(self, expression : str):
@@ -129,6 +143,7 @@ class SelectQuery:
         query = self.rtablename(query)
         query = self.rwhere(query)
         query = self.rgroup(query)
+        query = self.rhaving(query)
         query = self.rorder(query)
         query = self.rlimit(query)
         args  = self.sorted_args

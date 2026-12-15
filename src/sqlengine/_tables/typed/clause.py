@@ -7,7 +7,7 @@ from sqlengine._types import SqlValue
 from sqlengine.exceptions import SqlEngineError
 
 if TYPE_CHECKING:
-    from .column import _BasicCol
+    from .column import _Column
 
 
 class Plain: ...
@@ -66,13 +66,13 @@ class ClauseNot(Clause):
 class Compare[K: Plain | Aggregate](Clause[K]):
     """ column <op> value: always has a value """
     
-    def __init__(self, col: _BasicCol, op: str, value: SqlValue | _BasicCol) -> None:
-        from .column import _BasicCol
+    def __init__(self, col: _Column, op: str, value: SqlValue | _Column) -> None:
+        from .column import _Column
         
         if value is None:
             raise SqlEngineError("Unexpected `None` in compare operation")
 
-        if isinstance(value, _BasicCol):
+        if isinstance(value, _Column):
             self.placeholder = value.name
             self.value = ()
 
@@ -92,7 +92,7 @@ class Compare[K: Plain | Aggregate](Clause[K]):
 class Check[K: Plain | Aggregate](Clause[K]):
     """ column <op>: never has a value (IS NULL, IS NOT NULL) """
     
-    def __init__(self, col: _BasicCol, op: str) -> None:
+    def __init__(self, col: _Column, op: str) -> None:
         self.col, self.op = col, op
 
     def _get_clause(self) -> str:
@@ -105,7 +105,7 @@ class Check[K: Plain | Aggregate](Clause[K]):
 class Predicated[K: Plain | Aggregate](Clause[K]):
     """ For unusual clause a.k.a. IN/BETWEEN """
 
-    def __init__(self, col: _BasicCol, expression: str, *values : SqlValue) -> None:
+    def __init__(self, col: _Column, expression: str, *values : SqlValue) -> None:
         self.col, self.expression, self.values = col, expression, values
 
     def _get_args(self) -> tuple[SqlValue, ...]:

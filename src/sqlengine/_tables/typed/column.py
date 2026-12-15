@@ -12,7 +12,7 @@ from .clause import Check, Compare, Predicated
 from .clause import Plain, Aggregate
 
 
-class _BasicCol[CT: SqlValue, K : Plain | Aggregate](ABC):
+class _Column[CT: SqlValue, K : Plain | Aggregate](ABC):
 
     __hash__ = object.__hash__
 
@@ -51,7 +51,7 @@ class _BasicCol[CT: SqlValue, K : Plain | Aggregate](ABC):
     @overload
     def __eq__(self, other: None) ->  Check: ... 
     @overload
-    def __eq__[K2 : Plain | Aggregate](self, other: CT | _BasicCol[CT, K2]) -> Compare[K | K2]: ...
+    def __eq__[K2 : Plain | Aggregate](self, other: CT | _Column[CT, K2]) -> Compare[K | K2]: ...
     @overload
     @deprecated("Comparing a column with a value of the wrong type")
     def __eq__(self, other: object) -> Never: ...
@@ -64,7 +64,7 @@ class _BasicCol[CT: SqlValue, K : Plain | Aggregate](ABC):
     @overload
     def __ne__(self, other: None) ->  Check: ... 
     @overload
-    def __ne__[K2 : Plain | Aggregate](self, other: CT | _BasicCol[CT, K2]) -> Compare[K | K2]: ...
+    def __ne__[K2 : Plain | Aggregate](self, other: CT | _Column[CT, K2]) -> Compare[K | K2]: ...
     @overload
     @deprecated("Comparing a column with a value of the wrong type")
     def __ne__(self, other: object) -> Never: ...
@@ -79,8 +79,8 @@ class _BasicCol[CT: SqlValue, K : Plain | Aggregate](ABC):
     @deprecated("Ordering comparison with None is always NULL; use `== None` for IS NULL")
     def __gt__(self, other: None) -> Never: ...
     @overload
-    def __gt__[K2 : Plain | Aggregate](self, other: CT | _BasicCol[CT, K2]) -> Compare[K | K2]: ...
-    def __gt__(self, other : CT | _BasicCol | None) -> Compare:
+    def __gt__[K2 : Plain | Aggregate](self, other: CT | _Column[CT, K2]) -> Compare[K | K2]: ...
+    def __gt__(self, other : CT | _Column | None) -> Compare:
         return Compare(self, ">", other)
 
 
@@ -88,8 +88,8 @@ class _BasicCol[CT: SqlValue, K : Plain | Aggregate](ABC):
     @deprecated("Ordering comparison with None is always NULL; use `== None` for IS NULL")
     def __ge__(self, other: None) -> Never: ...
     @overload
-    def __ge__[K2 : Plain | Aggregate](self, other: CT | _BasicCol[CT, K2]) -> Compare[K | K2]: ...
-    def __ge__(self, other: CT | _BasicCol | None) -> Compare:
+    def __ge__[K2 : Plain | Aggregate](self, other: CT | _Column[CT, K2]) -> Compare[K | K2]: ...
+    def __ge__(self, other: CT | _Column | None) -> Compare:
         return Compare(self, ">=", other)
 
 
@@ -97,8 +97,8 @@ class _BasicCol[CT: SqlValue, K : Plain | Aggregate](ABC):
     @deprecated("Ordering comparison with None is always NULL; use `== None` for IS NULL")
     def __lt__(self, other: None) -> Never: ...
     @overload
-    def __lt__[K2 : Plain | Aggregate](self, other: CT | _BasicCol[CT, K2]) -> Compare[K | K2]: ...
-    def __lt__(self, other: CT | _BasicCol | None) -> Compare:
+    def __lt__[K2 : Plain | Aggregate](self, other: CT | _Column[CT, K2]) -> Compare[K | K2]: ...
+    def __lt__(self, other: CT | _Column | None) -> Compare:
         return Compare(self, "<", other)
 
 
@@ -106,26 +106,26 @@ class _BasicCol[CT: SqlValue, K : Plain | Aggregate](ABC):
     @deprecated("Ordering comparison with None is always NULL; use `== None` for IS NULL")
     def __le__(self, other: None) -> Never: ...
     @overload
-    def __le__[K2 : Plain | Aggregate](self, other: CT | _BasicCol[CT, K2]) -> Compare[K | K2]: ...
-    def __le__(self, other: CT | _BasicCol | None) -> Compare:
+    def __le__[K2 : Plain | Aggregate](self, other: CT | _Column[CT, K2]) -> Compare[K | K2]: ...
+    def __le__(self, other: CT | _Column | None) -> Compare:
         return Compare(self, "<=", other)
 
 
     def like(
-            self: _BasicCol[str, Plain] | _BasicCol[str | None, Plain], pattern : str
+            self: _Column[str, Plain] | _Column[str | None, Plain], pattern : str
         ) -> Compare[Plain]:
         return Compare(self, "LIKE", pattern)
 
 
     def in_[K2 : Plain | Aggregate](
-            self, values : Sequence[CT | _BasicCol[CT, K2]]
+            self, values : Sequence[CT | _Column[CT, K2]]
         ) -> Predicated[K | K2]:
 
         vals  = []
         stubs = []
 
         for v in values:
-            if isinstance(v, _BasicCol):
+            if isinstance(v, _Column):
                 stubs.append(v.name)
             else:
                 stubs.append("?")
@@ -141,7 +141,7 @@ class _BasicCol[CT: SqlValue, K : Plain | Aggregate](ABC):
 
 
 
-class AgrColumn[CT: SqlValue](_BasicCol[CT, Aggregate]):
+class AgrColumn[CT: SqlValue](_Column[CT, Aggregate]):
     """
     Aggregated Column object that implies some restrictions 
     within clause building
@@ -149,7 +149,7 @@ class AgrColumn[CT: SqlValue](_BasicCol[CT, Aggregate]):
 
 
 
-class Column[CT: SqlValue](_BasicCol[CT, Plain]):
+class Column[CT: SqlValue](_Column[CT, Plain]):
     """
     Column class to represent one table column for SqlTableMixinTyped
 

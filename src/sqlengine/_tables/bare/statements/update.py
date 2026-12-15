@@ -1,7 +1,5 @@
 from typing import Self
 
-from sqlengine.exceptions import SqlEngineError
-
 from sqlengine._types import SqlValue
 from sqlengine._sql import gen as sql
 from sqlengine._db.connection import BasicManager
@@ -14,8 +12,8 @@ class UpdateBare(MutationalStatementBare):
 
     def __init__(self, connection : BasicManager, tableschema : Schema) -> None:
         super().__init__(connection, tableschema)
-        self._set_clauses : list[str] = []
-        self._set_args    : list[SqlValue] = []
+        self._upd_cols : list[str] = []
+        self._upd_args : list[SqlValue] = []
 
     
     def __call__(self, column : str, value : SqlValue) -> Self:
@@ -25,21 +23,23 @@ class UpdateBare(MutationalStatementBare):
 
     def set(self, column : str, value : SqlValue) -> Self:
         """ Set value to a column """
-        self._set_clauses.append(f"{column} = ?")
-        self._set_args.append(value)
+        self._upd_cols.append(f"{column} = ?")
+        self._upd_args.append(value)
         return self
 
 
     def _build(self, where_clause : str, *args : SqlValue) -> tuple[str, tuple[SqlValue, ...]]:
 
-        if not where_clause:
-            raise SqlEngineError("Update statement must have a where clause")
+        tablename = self._tableschema["tablename"]
+        setter_clause = sql.format_list(self._upd_cols, brackets=False)
+        
+        query = f"UPDATE {tablename} SET {setter_clause}"
+        query += f" WHERE {where_clause}" if where_clause else ""
+        query += ";"
 
-        set_clause = sql.format_list(self._set_clauses, brackets=False)
-        query = f"UPDATE {self._tableschema["tablename"]} SET {set_clause} WHERE {where_clause};"
-        return query, (*self._set_args, *args) # TODO: Empty where
+        return query, (*self._upd_args, *args)
     
     
     def _reset(self) -> None:
-        self._set_clauses = []
-        self._set_args = []
+        self._upd_cols = []
+        self._upd_args = []

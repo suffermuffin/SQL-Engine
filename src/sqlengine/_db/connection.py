@@ -227,6 +227,10 @@ class BasicManager(SqliteIO, ABC):
     def conn(self) -> sqlite3.Connection:
         return self._conn
 
+    @property
+    def cursor(self) -> sqlite3.Cursor:
+        return self._conn.cursor()
+
 
 class ConnectionManager(BasicManager):
     """ 

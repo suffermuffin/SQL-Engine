@@ -159,7 +159,7 @@ class Fetch[T, *Ts]:
 
 
     def _open_cursor(self) -> sqlite3.Cursor:
-        cursor = self._connection.conn.cursor()
+        cursor = self._connection.cursor
         cursor.execute(self._query, self._args)
         return cursor
 

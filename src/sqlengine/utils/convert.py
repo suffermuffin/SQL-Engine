@@ -6,9 +6,6 @@ from sqlengine._tables.bare import SqlTableMixinBare
 from sqlengine._tables.bare.statements import SelectBare as Select
 from sqlengine._tables.bare.clause import Where
 from sqlengine._types import SqlValue
-from sqlengine._db.connection import ConnectionManager
-from sqlengine.exceptions import OutsideTransactionError, SqlEngineError
-from sqlengine._tables.base import BasicMixin
 
 
 def _get_select(builder : Select | Where[Select] | SqlTableMixinBare) -> Select:
@@ -39,13 +36,6 @@ def to_csv(
     """
     
     builder = _get_select(builder)
-
-    if builder._aggregate:
-        raise SqlEngineError("Aggregated queries are not supported")
-    
-    if stream_batch_size and not builder._connection.in_transaction():
-        raise OutsideTransactionError("To stream to csv you have to keep open the `transaction`")
-    
     columns = builder._resolve_columns()
     
     with open(filename, 'w', newline='') as file:
@@ -81,9 +71,6 @@ def to_dicts(builder : Select | Where[Select] | SqlTableMixinBare) -> list[dict[
     """
     
     builder = _get_select(builder)
-
-    if builder._aggregate:
-        raise SqlEngineError("Aggregated queries are not supported")
     
     columns = builder._resolve_columns()
     rows = builder.fetch.all()
@@ -121,12 +108,6 @@ def to_dicts_stream(
     """
     
     builder = _get_select(builder)
-
-    if builder._aggregate:
-        raise SqlEngineError("Aggregated queries are not supported")
-    
-    if not builder._connection.in_transaction():
-        raise OutsideTransactionError("To stream to csv you have to keep open the `transaction`")
     
     columns = builder._resolve_columns()
 

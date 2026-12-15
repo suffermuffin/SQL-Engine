@@ -8,7 +8,8 @@ class DeleteTyped(MutationalStatementTyped):
 
     def execute(self) -> None:
 
-        clause, args = self._build_clause()
+        clause, args = self._rwhere() or (None, ())
+        
         if not clause:
             raise SqlEngineError("Delete statement must have a where clause")
         

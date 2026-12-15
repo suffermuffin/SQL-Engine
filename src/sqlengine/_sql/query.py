@@ -12,7 +12,6 @@ class SelectQuery:
         self._where     : tuple[str, tuple[SqlValue, ...]] | None = None
         self._having    : tuple[str, tuple[SqlValue, ...]] | None = None
         self._limit     : tuple[int, int | None] | None           = None
-        self._aggregate : str | None                              = None
 
         self._columns   : list[str]              = []
         self._orders    : list[tuple[str, bool]] = []
@@ -54,11 +53,6 @@ class SelectQuery:
         return self
 
 
-    def set_aggr(self, aggr : str | None): # TODO remove
-        self._aggregate = aggr
-        return self
-
-
     def set_limit(self, limit : tuple[int, int | None] | None):
         self._limit = limit
         return self
@@ -79,10 +73,8 @@ class SelectQuery:
         else:
             columns = format_list([col for col in self._columns], brackets=False)
         
-        if not self._aggregate:
-            return f"{expression} {columns}"
+        return f"{expression} {columns}"
 
-        return f"{expression} {self._aggregate}({columns})"
 
 
     def rwhere(self, expression : str):

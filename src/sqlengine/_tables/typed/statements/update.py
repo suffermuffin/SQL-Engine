@@ -52,7 +52,7 @@ class UpdateTyped(MutationalStatementTyped):
 
     def execute(self) -> None:
 
-        clause, args = self._build_clause()
+        clause, args = self._rwhere() or (None, ())
         upd_cols, upd_args = self._build_setters()
 
         tablename = self._tableschema["tablename"]

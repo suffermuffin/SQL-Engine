@@ -86,13 +86,13 @@ class SqlTableMixinBare[T : SqlValue, *Ts](BasicMixin[T, *Ts], abstract=True):
             primary = self.primary[0]
 
             if key.start is None:
-                start = select(primary).aggregate('MIN').fetch.scalar(default=0)
+                start = select(f"MIN({primary})").fetch.scalar(default=0)
                 select.reset()
             else:
                 start = key.start
 
             if key.stop is None:
-                stop = select(primary).aggregate('MAX').fetch.scalar(default=0)
+                stop = select(f"MAX({primary})").fetch.scalar(default=0)
                 select.reset()
             else:
                 stop = key.stop

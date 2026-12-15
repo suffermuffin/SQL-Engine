@@ -809,7 +809,7 @@ class TestSqlTable(unittest.TestCase):
         self.assertEqual(row, (3, "loc3"))
 
         # columns
-        row = table.select.columns("temp").where.eq("ID", 5).then.fetch.first()
+        row = table.select("temp").where.eq("ID", 5).then.fetch.first()
         self.assertEqual(row, (5.5,))
 
     
@@ -828,11 +828,11 @@ class TestSqlTable(unittest.TestCase):
 
         expected_sum = sum(row[3] for row in EMPLOYEES_DATA)
 
-        count = table.select.aggregate("COUNT").fetch.scalar()
-        total = table.select("salary").aggregate("SUM").fetch.scalar()
-        avg   = table.select("salary").aggregate("AVG").fetch.scalar()
-        min_  = table.select("salary").aggregate("MIN").fetch.scalar()
-        max_  = table.select("salary").aggregate("MAX").fetch.scalar()
+        count = table.select("COUNT(*)").fetch.scalar()
+        total = table.select("SUM(salary)").fetch.scalar()
+        avg   = table.select("AVG(salary)").fetch.scalar()
+        min_  = table.select("MIN(salary)").fetch.scalar()
+        max_  = table.select("MAX(salary)").fetch.scalar()
 
         self.assertEqual(count, len(EMPLOYEES_DATA))
         assert isinstance(total, float)
@@ -841,10 +841,6 @@ class TestSqlTable(unittest.TestCase):
         self.assertAlmostEqual(avg, expected_sum / len(EMPLOYEES_DATA))
         self.assertEqual(min_, 100.0)
         self.assertEqual(max_, 144.4)
-
-        # multi aggregation
-        with self.assertRaises(exceptions.SqlEngineError):
-            table.select.aggregate("COUNT").aggregate("SUM")
 
 
     def test_fetch_one(self):
@@ -908,12 +904,6 @@ class TestSqlTable(unittest.TestCase):
         self.assertEqual(table.select("temp").fetch.scalar(default=-1.0), -1.0)
         self.assertEqual(table.select("temp").fetch.scalar(-1.0), -1.0)
 
-        # aggregates on an empty table
-        self.assertEqual(table.select.aggregate("COUNT").fetch.scalar(), 0)
-        self.assertIsNone(table.select("temp").aggregate("MAX").fetch.scalar())
-        self.assertEqual(table.select("temp").aggregate("MAX").fetch.scalar(default=0.0), 0.0)
-        self.assertEqual(len(table), 0)
-
         table.insertmany(COORDS_DATA)
         table.insert(11, None, Point(11, 11), 11.11)
 
@@ -975,12 +965,12 @@ class TestSqlTable(unittest.TestCase):
         self.assertIn("<table", html)
 
         # headers come from the query result, so aggregates and aliases are shown too
-        agg_html = table.select.aggregate("COUNT")._repr_html_()
+        agg_html = table.select("COUNT(*)")._repr_html_()
         assert isinstance(agg_html, str)
         self.assertIn("COUNT(*)", agg_html)
         self.assertIn(f">{len(COORDS_DATA)}<", agg_html)
 
-        custom_html = table.select.custom_query("SELECT name AS place, temp FROM Coordinates").fetch._repr_html_()
+        custom_html = table.query("SELECT name AS place, temp FROM Coordinates")._repr_html_()
         assert isinstance(custom_html, str)
         self.assertIn(">place<", custom_html)
         self.assertNotIn(">coords<", custom_html)
@@ -1060,7 +1050,7 @@ class TestSqlTable(unittest.TestCase):
         table.insertmany(COORDS_DATA)
 
         # Completely custom query
-        rows = table.select.custom_query("SELECT name, temp FROM Coordinates WHERE ID > ?", 5).fetch.all()
+        rows = table.query("SELECT name, temp FROM Coordinates WHERE ID > ?", (5,)).all()
         expected = [(name, temp) for id_, name, _, temp in COORDS_DATA if id_ > 5]
         self.assertEqual(rows, expected)
 

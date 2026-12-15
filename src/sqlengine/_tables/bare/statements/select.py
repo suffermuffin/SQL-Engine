@@ -1,15 +1,11 @@
-from typing import Literal, Self
-
-from sqlengine.exceptions import SqlEngineError
+from typing import Self, Sequence
 
 from sqlengine._db.connection import BasicManager
-from sqlengine._db.fetch import Fetch
-from sqlengine._types import SqlValue
-from sqlengine._sql.query import SelectQuery
 from sqlengine._core.schema import Schema
 
-from sqlengine._tables.base import BasicSelect
 from .statement import StatementBare
+from ..clause   import Where
+from ...base    import BasicSelect
 
 
 class SelectBare[T, *Ts](StatementBare, BasicSelect[T, *Ts]):
@@ -20,31 +16,22 @@ class SelectBare[T, *Ts](StatementBare, BasicSelect[T, *Ts]):
         self._columns   : list[str]                     = []
         self._order     : list[tuple[str, bool]]        = []
         self._group_by  : list[str]                     = []
-        self._aggregate : str | None                    = None
         self._limit     : tuple[int, int | None] | None = None
+
+        self._having_clause : Where = Where(self)
+
+
+    @property
+    def _having(self) -> Where[Self] | None:
+        if len(self._having_clause._clause) < 1:
+            return None
+        return self._having_clause
 
 
     def __call__(self, *columns : str) -> "SelectBare":
-        """ Shortcut to columns selector """
-        return self.columns(*columns)
-    
-
-    def columns(self, *columns : str) -> "SelectBare":
         """ Columns selector """
         self._columns.extend(columns)
         return self
-    
-    
-    def aggregate(self, by : Literal['COUNT', 'SUM', 'AVG', 'MIN', 'MAX']) -> "SelectBare":
-        """ Aggregate by provided method """
-        if self._aggregate:
-            raise SqlEngineError("Can't aggregate columns multiple times")
-        
-        self._aggregate = by
-        return self
-
-    def custom_query(self, query: str, *args) -> "SelectBare":
-        return super().custom_query(query, *args)
 
     
     def order_by(self, column : str, ascending : bool = True) -> Self:
@@ -66,36 +53,20 @@ class SelectBare[T, *Ts](StatementBare, BasicSelect[T, *Ts]):
 
 
     @property
-    def fetch(self) -> Fetch[T, *Ts]:
-        """
-        Builds the query and wraps it into a `Fetch` that executes it:
-        `first`, `one`, `sole`, `many`, `all`, `scalar`, `iter` and `itermany`.
-
-        The query is built at the moment of access, so later changes
-        to this statement don't affect the returned `Fetch`.
-
-        Example:
-
-        ```python
-        table.select("Name").where.eq("ID", 3).then.fetch.one()
-        table.select.aggregate("COUNT").fetch.scalar(default=0)
-        ```
-        """
-        query, args = self.build()
-        return Fetch[T, *Ts](query, *args, connection_manager=self._connection)
+    def having(self) -> Where[Self]:
+        return self._having_clause
 
 
-    def _build(self, where_clause : str, *args : SqlValue) -> tuple[str, tuple[SqlValue, ...]]:
-        builder = SelectQuery(self._tableschema["tablename"])
-        builder\
-            .set_cols(self._columns)\
-            .set_aggr(self._aggregate)\
-            .set_where((where_clause, args) if where_clause else None)\
-            .set_group(self._group_by)\
-            .set_order(self._order)\
-            .set_limit(self._limit)
+    def _rcols(self) -> Sequence[str]:
+        return self._columns
 
-        return builder.get_query()
+
+    def _rgroups(self) -> Sequence[str]:
+        return self._group_by
+
+
+    def _rorder(self) -> Sequence[tuple[str, bool]]:
+        return self._order
     
     
     def _reset(self) -> None:

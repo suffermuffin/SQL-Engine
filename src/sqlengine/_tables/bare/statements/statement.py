@@ -1,5 +1,5 @@
 from typing import Self
-from abc    import ABC, abstractmethod
+from abc import ABC, abstractmethod
 
 from sqlengine._tables.base.statements import BasicStatement
 from sqlengine._db.connection import BasicManager
@@ -16,65 +16,47 @@ class StatementBare(BasicStatement, ABC):
 
     def __init__(self, connection : BasicManager, tableschema : Schema) -> None:
         super().__init__(connection, tableschema)
-        
-        self._where = Where(self)
-        self._custom_query : str | None = None
-        self._custom_args  : tuple[SqlValue, ...] = ()
-    
-    
-    def custom_query(self, query : str, *args) -> Self:
-        """ Custom query that completely replaces builder's expression """
-        self._custom_query = query
-        self._custom_args  = args
-        return self
-    
-
-    def build(self) -> tuple[str, tuple[SqlValue, ...]]:
-        """ Build complete expression with sorted arguments and operations """
-        if self._custom_query:
-            return self._custom_query, self._custom_args
-        
-        where_clause, args = self._where.build()
-        query, args = self._build(where_clause, *args)
-        return query, args
+        self._where_clause = Where(self)
     
 
     def reset(self) -> None:
         """ Reset statement to reuse the object """
-        self._where.reset()
-        self._custom_query = None
-        self._custom_args = ()
+        self._where_clause.reset()
         self._reset()
+        return None
+
+
+    @property
+    def _where(self) -> Where[Self] | None:
+        if len(self._where_clause._clause) < 1:
+            return None
+        return self._where_clause
     
     
     @property
     def where(self) -> Where[Self]:
         """ Where clause builder """
-        return self._where
+        return self._where_clause
+
     
-    
+    @abstractmethod
+    def _reset(self) -> None: ...
+
+
+class MutationalStatementBare(StatementBare, ABC):
+
     @abstractmethod
     def _build(self, where_clause : str, *args : SqlValue) -> tuple[str, tuple[SqlValue, ...]]:
         pass
 
     
-    @abstractmethod
-    def _reset(self) -> None:
-        pass
+    def build(self) -> tuple[str, tuple[SqlValue, ...]]:
+        """ Build complete expression with sorted arguments and operations """
+        where_clause, args = self._where_clause.build()
+        query, args = self._build(where_clause, *args)
+        return query, args
 
 
-    def __repr__(self) -> str:
-        query, args = self.build()
-        return f"{query} {args}"
-    
-
-    def __str__(self) -> str:
-        query, _ = self.build()
-        return query
-
-
-class MutationalStatementBare(StatementBare, ABC):
-    
     def execute(self) -> None:
         """ Execute built statement """
         query, args = self.build()

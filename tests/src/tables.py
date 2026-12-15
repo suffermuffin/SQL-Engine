@@ -1,5 +1,6 @@
 from sqlengine.bare import Primary, SqlTableMixinBare
 from sqlengine.schema import Schema
+from sqlengine.typed import Column, SqlTableMixinTyped
 
 
 class Point:
@@ -45,6 +46,29 @@ class Coordinates(SqlTableMixinBare[int, str | None, Point, float]):
     temp   : float
 
     _my_local_params : dict
+
+
+class EmployeesTyped(SqlTableMixinTyped[int, str, str | None, float, str]):
+    """ Same table as `Employees` """
+
+    __tablename__ = "MyDB"
+
+    ID       = Column(int, primary=True)
+    name     = Column(str, primary=True)
+    surname  = Column(str, nullable=True)
+    salary   = Column(float)
+    position = Column(str)
+
+
+class CoordinatesTyped(SqlTableMixinTyped[int, str | None, Point, float]):
+    """ Same table as `Coordinates` """
+
+    __tablename__ = "Coordinates"
+
+    ID     = Column(int, primary=True)
+    name   = Column(str, nullable=True)
+    coords = Column(Point)
+    temp   = Column(float)
 
 
 coord_schema : Schema = {

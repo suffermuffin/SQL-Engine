@@ -7,7 +7,8 @@ from sqlengine._db.fetch import Fetch
 from sqlengine._sql.query import SelectQuery
 
 from .statement import StatementTyped
-from ..column import Column, AgrCol
+from ..column import Column, AgrColumn, _BasicCol
+from ..clause import Plain, Aggregate
 from sqlengine._tables.base.statements import BasicSelect
 
 
@@ -16,18 +17,18 @@ class SelectTyped[T, *Ts](StatementTyped, BasicSelect[T, *Ts]):
     
     def __init__(self, connection: BasicManager, tableschema: Schema) -> None:
         super().__init__(connection, tableschema)
-        self._columns  : tuple[Column | AgrCol, ...]   = ()
+        self._columns  : tuple[_BasicCol[Any, Plain | Aggregate], ...]   = ()
         self._group_by : tuple[Column, ...]            = ()
-        self._order    : dict[Column | AgrCol, bool]   = {}
+        self._order    : dict[Column | AgrColumn, bool]   = {}
         self._limit    : tuple[int, int | None] | None = None
 
 
-    def __call__(self, *columns : Column | AgrCol) -> Self:
+    def __call__(self, *columns : _BasicCol) -> Self:
         self._columns = columns
         return self
 
 
-    def order_by(self, column : Column | AgrCol, ascending : bool = True) -> Self:
+    def order_by(self, column : Column | AgrColumn, ascending : bool = True) -> Self:
         self._order[column] = ascending
         return self
 

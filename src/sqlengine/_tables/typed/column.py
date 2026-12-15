@@ -9,13 +9,20 @@ from sqlengine._sql import gen as sql
 from sqlengine._types.adapters import pytype_to_sqltype
 
 from .clause import Check, Compare, Predicated
+from .clause import Plain, Aggregate
 
 
-class _BasicCol[CT](ABC):
+class _BasicCol[CT: SqlValue, K : Plain | Aggregate](ABC):
+
+    __hash__ = object.__hash__
 
     def __init__(
-            self, type_ : type[CT], *, primary : bool = False,
-            nullable : bool = False, name : str | None = None,
+            self, 
+            type_ : type[CT], 
+            *, 
+            primary : bool = False,
+            nullable : bool = False, 
+            name : str | None = None,
         ) -> None:
 
         self.type_    = type_
@@ -41,14 +48,129 @@ class _BasicCol[CT](ABC):
         )
 
 
-# TODO: Unfortunately, HAVING can have agregated comparison
-class AgrCol[T](_BasicCol[T]): 
-    pass
+    @overload
+    def __eq__(self, other: None) ->  Check: ... 
+    @overload
+    def __eq__[K2 : Plain | Aggregate](self, other: CT | _BasicCol[CT, K2]) -> Compare[K | K2]: ...
+    @overload
+    @deprecated("Comparing a column with a value of the wrong type")
+    def __eq__(self, other: object) -> Never: ...
+    def __eq__(self, other) -> Check | Compare: 
+        if other is None:
+            return Check(self, "IS NULL")
+        return Compare(self, "=", other)
+    
+    
+    @overload
+    def __ne__(self, other: None) ->  Check: ... 
+    @overload
+    def __ne__[K2 : Plain | Aggregate](self, other: CT | _BasicCol[CT, K2]) -> Compare[K | K2]: ...
+    @overload
+    @deprecated("Comparing a column with a value of the wrong type")
+    def __ne__(self, other: object) -> Never: ...
+    def __ne__(self, other) -> Check | Compare:
+        if other is None:
+            return Check(self, "IS NOT NULL")
+        return Compare(self, "!=", other)
 
 
-class Column[CT: SqlValue](_BasicCol[CT]):
+    # Ordering against NULL is always NULL in SQL: flag `col > None` etc.
+    @overload
+    @deprecated("Ordering comparison with None is always NULL; use `== None` for IS NULL")
+    def __gt__(self, other: None) -> Never: ...
+    @overload
+    def __gt__[K2 : Plain | Aggregate](self, other: CT | _BasicCol[CT, K2]) -> Compare[K | K2]: ...
+    def __gt__(self, other : CT | _BasicCol | None) -> Compare:
+        return Compare(self, ">", other)
 
-    __hash__ = object.__hash__
+
+    @overload
+    @deprecated("Ordering comparison with None is always NULL; use `== None` for IS NULL")
+    def __ge__(self, other: None) -> Never: ...
+    @overload
+    def __ge__[K2 : Plain | Aggregate](self, other: CT | _BasicCol[CT, K2]) -> Compare[K | K2]: ...
+    def __ge__(self, other: CT | _BasicCol | None) -> Compare:
+        return Compare(self, ">=", other)
+
+
+    @overload
+    @deprecated("Ordering comparison with None is always NULL; use `== None` for IS NULL")
+    def __lt__(self, other: None) -> Never: ...
+    @overload
+    def __lt__[K2 : Plain | Aggregate](self, other: CT | _BasicCol[CT, K2]) -> Compare[K | K2]: ...
+    def __lt__(self, other: CT | _BasicCol | None) -> Compare:
+        return Compare(self, "<", other)
+
+
+    @overload
+    @deprecated("Ordering comparison with None is always NULL; use `== None` for IS NULL")
+    def __le__(self, other: None) -> Never: ...
+    @overload
+    def __le__[K2 : Plain | Aggregate](self, other: CT | _BasicCol[CT, K2]) -> Compare[K | K2]: ...
+    def __le__(self, other: CT | _BasicCol | None) -> Compare:
+        return Compare(self, "<=", other)
+
+
+    def like(
+            self: _BasicCol[str, Plain] | _BasicCol[str | None, Plain], pattern : str
+        ) -> Compare[Plain]:
+        return Compare(self, "LIKE", pattern)
+
+
+    def in_[K2 : Plain | Aggregate](
+            self, values : Sequence[CT | _BasicCol[CT, K2]]
+        ) -> Predicated[K | K2]:
+
+        vals  = []
+        stubs = []
+
+        for v in values:
+            if isinstance(v, _BasicCol):
+                stubs.append(v.name)
+            else:
+                stubs.append("?")
+                vals.append(v)
+
+        placeholders = sql.format_list(stubs, brackets=True)
+        
+        return Predicated(self, f"IN {placeholders}", *vals)
+
+
+    def between(self, start : CT, stop : CT) -> Predicated[K]:
+        return Predicated(self, f"BETWEEN ? AND ?", start, stop)
+
+
+
+class AgrColumn[CT: SqlValue](_BasicCol[CT, Aggregate]):
+    """
+    Aggregated Column object that implies some restrictions 
+    within clause building
+    """
+
+
+
+class Column[CT: SqlValue](_BasicCol[CT, Plain]):
+    """
+    Column class to represent one table column for SqlTableMixinTyped
+
+    Args:
+        type_ (type[SqlValue]):
+            Python type that represents Column type; sqltype is infered from it
+        primary (bool = `False`):
+            If `True`, this column will be declared as primary key
+        nullable (bool = `False`):
+            If `False`, will be declared as `<name> <sqltype> NOT NULL`
+        name (str | None = `None`):
+            Name of the column in table; if `None`, will be infered from the owner's
+            attribute name
+
+    Example:
+        ```python
+        class Users(SqlTableMixinTyped[int, str | None]):
+            idx   = Column(int, primary=True)
+            name_ = Column(str, nullable=True, name="username")
+        ```
+    """
 
     @overload
     def __new__(
@@ -86,127 +208,34 @@ class Column[CT: SqlValue](_BasicCol[CT]):
         self.owner = owner
     
 
-    @overload
-    def __eq__(self, other: None) ->  Check: ... 
-    @overload
-    def __eq__(self, other: CT) -> Compare: ...
-    @overload
-    def __eq__(self, other: Column) -> Compare: ...
-    @overload
-    @deprecated("Comparing a column with a value of the wrong type")
-    def __eq__(self, other: object) -> Never: ...
-    def __eq__(self, other) -> Check | Compare: 
-        if other is None:
-            return Check(self, "IS NULL")
-        
-        return Compare(self, "=", other)
-    
-    @overload
-    def __ne__(self, other: None) ->  Check: ... 
-    @overload
-    def __ne__(self, other: CT) -> Compare: ...
-    @overload
-    def __ne__(self, other: Column) -> Compare: ...
-    @overload
-    @deprecated("Comparing a column with a value of the wrong type")
-    def __ne__(self, other: object) -> Never: ...
-    def __ne__(self, other) -> Check | Compare:
-
-        if other is None:
-            return Check(self, "IS NOT NULL")
-
-        return Compare(self, "!=", other)
+    def count(self) -> AgrColumn[int]:
+        """ Aggregate column by `COUNT` """
+        return AgrColumn(int, name=f"COUNT({self.name})")
 
 
-    # Ordering against NULL is always NULL in SQL: flag `col > None` etc.
-    @overload
-    @deprecated("Ordering comparison with None is always NULL; use `== None` for IS NULL")
-    def __gt__(self, other: None) -> Never: ...
-    @overload
-    def __gt__(self, other: CT | Column) -> Compare: ...
-    def __gt__(self, other : CT | Column | None) -> Compare:
-        return Compare(self, ">", other)
+    def max(self) -> AgrColumn[CT | None]:
+        """ Aggregate column by `MAX` """
+        return AgrColumn(self.type_, nullable=True, name=f"MAX({self.name})")
 
 
-    @overload
-    @deprecated("Ordering comparison with None is always NULL; use `== None` for IS NULL")
-    def __ge__(self, other: None) -> Never: ...
-    @overload
-    def __ge__(self, other: CT | Column) -> Compare: ...
-    def __ge__(self, other: CT | Column | None) -> Compare:
-        return Compare(self, ">=", other)
-
-
-    @overload
-    @deprecated("Ordering comparison with None is always NULL; use `== None` for IS NULL")
-    def __lt__(self, other: None) -> Never: ...
-    @overload
-    def __lt__(self, other: CT | Column) -> Compare: ...
-    def __lt__(self, other: CT | Column | None) -> Compare:
-        return Compare(self, "<", other)
-
-
-    @overload
-    @deprecated("Ordering comparison with None is always NULL; use `== None` for IS NULL")
-    def __le__(self, other: None) -> Never: ...
-    @overload
-    def __le__(self, other: CT | Column) -> Compare: ...
-    def __le__(self, other: CT | Column | None) -> Compare:
-        return Compare(self, "<=", other)
-
-
-    def like(self: Column[str] | Column[str | None], pattern : str) -> Compare:
-        return Compare(self, "LIKE", pattern)
-
-
-    def in_(self, values : Sequence[CT | Column]) -> Predicated:
-
-        vals = []
-        stubs = []
-
-        for v in values:
-            if isinstance(v, Column):
-                stubs.append(v.name)
-            else:
-                stubs.append("?")
-                vals.append(v)
-
-        placeholders = sql.format_list(stubs, brackets=True)
-        
-        return Predicated(self, f"IN {placeholders}", *vals)
-
-
-    def between(self, start : CT, stop : CT) -> Predicated:
-        return Predicated(self, f"BETWEEN ? AND ?", start, stop)
-
-
-    def count(self) -> AgrCol[int]:
-        return AgrCol(int, name=f"COUNT({self.name})")
-
-
-    def max(self) -> AgrCol[CT | None]:
-        return AgrCol(self.type_, nullable=True, name=f"MAX({self.name})")
-
-
-    def min(self) -> AgrCol[CT | None]:
-        return AgrCol(self.type_, nullable=True, name=f"MIN({self.name})")
+    def min(self) -> AgrColumn[CT | None]:
+        """ Aggregate column by `MIN` """
+        return AgrColumn(self.type_, nullable=True, name=f"MIN({self.name})")
 
 
     def avg[N : (int, float, bool)](
             self: Column[N] | Column[N | None]
-        ) -> AgrCol[float | None]:
-        return AgrCol(float, nullable=True, name=f"AVG({self.name})")
+        ) -> AgrColumn[float | None]:
+        """ Aggregate column by `AVG` """
+        return AgrColumn(float, nullable=True, name=f"AVG({self.name})")
 
 
     @overload
-    def sum(
-        self: Column[bool] | Column[bool | None]
-    ) -> AgrCol[int | None]: ...
+    def sum(self: Column[bool] | Column[bool | None]) -> AgrColumn[int | None]: ...
     @overload
-    def sum[N: (int, float)](
-        self: Column[N] | Column[N | None]
-    ) -> AgrCol[N | None]: ...
-    def sum(self) -> AgrCol[Any]:
+    def sum[N: (int, float)](self: Column[N] | Column[N | None]) -> AgrColumn[N | None]: ...
+    def sum(self) -> AgrColumn[Any]:
+        """ Aggregate column by `SUM` """
         result_type = int if self.type_ is bool else self.type_
-        return AgrCol(result_type, nullable=True, name=f"SUM({self.name})")
+        return AgrColumn(result_type, nullable=True, name=f"SUM({self.name})")
 

@@ -1,25 +1,24 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Self
+from typing import TYPE_CHECKING
 from abc import ABC, abstractmethod
 
 from sqlengine._types import SqlValue
+from sqlengine.exceptions import SqlEngineError
 
 if TYPE_CHECKING:
-    from .column import Column
+    from .column import _BasicCol
 
 
-def _quote(value):
-    if isinstance(value, str):
-        return'"' + value.replace('"', '""') + '"'
-    return value
+class Plain: ...
+class Aggregate: ...
 
 
-class Clause(ABC):
+class Clause[K: Plain | Aggregate](ABC):
 
-    def __init__(self) -> None:
-        super().__init__()
-        self.not_ = ""
+    @property
+    def _kind(self) -> K:
+        raise NotImplementedError
 
     @abstractmethod
     def _get_clause(self) -> str: ...
@@ -27,9 +26,8 @@ class Clause(ABC):
     @abstractmethod
     def _get_args(self) -> tuple[SqlValue, ...]: ...
 
-
     def get_clause(self) -> str:
-        return f"{self.not_}{self._get_clause()}"
+        return self._get_clause()
 
     def get_args(self) -> tuple[SqlValue, ...]:
         return self._get_args()
@@ -37,41 +35,52 @@ class Clause(ABC):
     def __repr__(self) -> str:
         return self.get_clause()
 
-    def __invert__(self):
-        self.not_ = "NOT "
-        return self
-    
+    def __invert__(self) -> Clause:
+        return ClauseNot(self)
 
-    def __and__(self, other : Clause):
+    def __and__[K2: Plain | Aggregate](self, other: Clause[K2]) -> MultiClause[K | K2]:
         return MultiClause(self, other, "AND")
 
-    def __or__(self, other : Clause):
+    def __or__[K2: Plain | Aggregate](self, other: Clause[K2]) -> MultiClause[K | K2]:
         return MultiClause(self, other, "OR")
 
     def build(self) -> tuple[str, tuple[SqlValue, ...]]:
-        return f"{self.not_}{self._get_clause()}", self._get_args()
+        return self.get_clause(), self.get_args()
 
 
-class Compare(Clause):
+class ClauseNot(Clause):
+
+    def __init__(self, original : Clause) -> None:
+        self.original = original
+
+    def _get_args(self) -> tuple[SqlValue, ...]:
+        return self.original._get_args()
+
+    def _get_clause(self) -> str:
+        return f"NOT {self.original._get_clause()}"
+
+    def __invert__(self) -> Clause:
+        return self.original
+    
+
+class Compare[K: Plain | Aggregate](Clause[K]):
     """ column <op> value: always has a value """
-    def __init__(self, col: Column, op: str, value: SqlValue | Column) -> None:
-        super().__init__()
-        from .column import Column
+    
+    def __init__(self, col: _BasicCol, op: str, value: SqlValue | _BasicCol) -> None:
+        from .column import _BasicCol
         
         if value is None:
-            raise ValueError("Unexpected `None` in compare operation")
+            raise SqlEngineError("Unexpected `None` in compare operation")
 
-        self.placeholder = "?"
-
-        if isinstance(value, Column):
+        if isinstance(value, _BasicCol):
             self.placeholder = value.name
             self.value = ()
 
         else:
+            self.placeholder = "?"
             self.value = (value, )
         
         self.col, self.op = col, op
-
 
     def _get_clause(self) -> str:
         return f"{self.col._name} {self.op} {self.placeholder}"
@@ -80,10 +89,10 @@ class Compare(Clause):
         return self.value
 
 
-class Check(Clause):
+class Check[K: Plain | Aggregate](Clause[K]):
     """ column <op>: never has a value (IS NULL, IS NOT NULL) """
-    def __init__(self, col: Column, op: str) -> None:
-        super().__init__()
+    
+    def __init__(self, col: _BasicCol, op: str) -> None:
         self.col, self.op = col, op
 
     def _get_clause(self) -> str:
@@ -93,11 +102,10 @@ class Check(Clause):
         return ()
 
 
-class Predicated(Clause):
+class Predicated[K: Plain | Aggregate](Clause[K]):
     """ For unusual clause a.k.a. IN/BETWEEN """
 
-    def __init__(self, col: Column, expression: str, *values : SqlValue) -> None:
-        super().__init__()
+    def __init__(self, col: _BasicCol, expression: str, *values : SqlValue) -> None:
         self.col, self.expression, self.values = col, expression, values
 
     def _get_args(self) -> tuple[SqlValue, ...]:
@@ -107,28 +115,13 @@ class Predicated(Clause):
         return f"{self.col._name} {self.expression}"
 
         
-
-class MultiClause(Clause):
+class MultiClause[K: Plain | Aggregate](Clause[K]):
 
     def __init__(self, first : Clause, second : Clause, join : str) -> None:
-        super().__init__()
-
-        self.first  = first 
-        self.second = second 
-        self.join   = join
-
-
-    def __or__(self, other: Clause) -> MultiClause:
-        return MultiClause(self, other, "OR")
-
-
-    def __and__(self, other: Clause) -> MultiClause:
-        return MultiClause(self, other, "AND")
-
+        self.first, self.second, self.join  = first, second, join
 
     def _get_clause(self):
         return f"({self.first.get_clause()} {self.join} {self.second.get_clause()})"
-
 
     def _get_args(self):
         return (*self.first.get_args(), *self.second.get_args())

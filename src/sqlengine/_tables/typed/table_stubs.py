@@ -5,8 +5,8 @@ from sqlengine._types import SqlValue
 from sqlengine.exceptions import TableIndexError
 
 from .statements.select import SelectTyped
-from .column import Column
-from .clause import Clause
+from .column import _BasicCol
+from .clause import Clause, Plain, Aggregate
 
 
 class GetItemBuilder[T : SqlValue, *Ts]:
@@ -20,11 +20,11 @@ class GetItemBuilder[T : SqlValue, *Ts]:
     ) -> SelectTyped[T, *Ts]: ...
     @overload
     def __getitem__[CT : SqlValue](
-        self, key : Column[CT]
+        self, key : _BasicCol[CT, Any]
     ) -> SelectTyped[CT]: ...
     @overload
     def __getitem__[CT : SqlValue](
-        self, key : slice[Column[CT], Clause | None, None]
+        self, key : slice[_BasicCol[CT, Any], Clause | None, None]
     ) -> SelectTyped[CT]: ...
     @overload
     def __getitem__(
@@ -34,108 +34,108 @@ class GetItemBuilder[T : SqlValue, *Ts]:
     # Tuple overloads
     @overload
     def __getitem__[A : SqlValue](
-        self, key : tuple[Column[A]]
+        self, key : tuple[_BasicCol[A, Any]]
     ) -> SelectTyped[A]: ...
 
     @overload
     def __getitem__[A : SqlValue, B : SqlValue](
-        self, key : tuple[Column[A], Column[B]]
+        self, key : tuple[_BasicCol[A, Any], _BasicCol[B, Any]]
     ) -> SelectTyped[A, B]: ...
 
     @overload
     def __getitem__[A : SqlValue, B : SqlValue, C : SqlValue](
-        self, key : tuple[Column[A], Column[B], Column[C]]
+        self, key : tuple[_BasicCol[A, Any], _BasicCol[B, Any], _BasicCol[C, Any]]
     ) -> SelectTyped[A, B, C]: ...
 
     @overload
     def __getitem__[A : SqlValue, B : SqlValue, C : SqlValue, D : SqlValue](
-        self, key : tuple[Column[A], Column[B], Column[C], Column[D]]
+        self, key : tuple[_BasicCol[A, Any], _BasicCol[B, Any], _BasicCol[C, Any], _BasicCol[D, Any]]
     ) -> SelectTyped[A, B, C, D]: ...
 
     @overload
     def __getitem__[A : SqlValue, B : SqlValue, C : SqlValue, D : SqlValue, E : SqlValue](
-        self, key : tuple[Column[A], Column[B], Column[C], Column[D], Column[E]]
+        self, key : tuple[_BasicCol[A, Any], _BasicCol[B, Any], _BasicCol[C, Any], _BasicCol[D, Any], _BasicCol[E, Any]]
     ) -> SelectTyped[A, B, C, D, E]: ...
 
     @overload
     def __getitem__[A : SqlValue, B : SqlValue, C : SqlValue, D : SqlValue, E : SqlValue, F : SqlValue](
-        self, key : tuple[Column[A], Column[B], Column[C], Column[D], Column[E], Column[F]]
+        self, key : tuple[_BasicCol[A, Any], _BasicCol[B, Any], _BasicCol[C, Any], _BasicCol[D, Any], _BasicCol[E, Any], _BasicCol[F, Any]]
     ) -> SelectTyped[A, B, C, D, E, F]: ...
 
     @overload
     def __getitem__[A : SqlValue, B : SqlValue, C : SqlValue, D : SqlValue, E : SqlValue, F : SqlValue, G : SqlValue](
-        self, key : tuple[Column[A], Column[B], Column[C], Column[D], Column[E], Column[F], Column[G]]
+        self, key : tuple[_BasicCol[A, Any], _BasicCol[B, Any], _BasicCol[C, Any], _BasicCol[D, Any], _BasicCol[E, Any], _BasicCol[F, Any], _BasicCol[G, Any]]
     ) -> SelectTyped[A, B, C, D, E, F, G]: ...
 
     @overload
     def __getitem__[A : SqlValue, B : SqlValue, C : SqlValue, D : SqlValue, E : SqlValue, F : SqlValue, G : SqlValue, H : SqlValue](
-        self, key : tuple[Column[A], Column[B], Column[C], Column[D], Column[E], Column[F], Column[G], Column[H]]
+        self, key : tuple[_BasicCol[A, Any], _BasicCol[B, Any], _BasicCol[C, Any], _BasicCol[D, Any], _BasicCol[E, Any], _BasicCol[F, Any], _BasicCol[G, Any], _BasicCol[H, Any]]
     ) -> SelectTyped[A, B, C, D, E, F, G, H]: ...
 
     @overload
     def __getitem__[A : SqlValue, B : SqlValue, C : SqlValue, D : SqlValue, E : SqlValue, F : SqlValue, G : SqlValue, H : SqlValue, I : SqlValue](
-        self, key : tuple[Column[A], Column[B], Column[C], Column[D], Column[E], Column[F], Column[G], Column[H], Column[I]]
+        self, key : tuple[_BasicCol[A, Any], _BasicCol[B, Any], _BasicCol[C, Any], _BasicCol[D, Any], _BasicCol[E, Any], _BasicCol[F, Any], _BasicCol[G, Any], _BasicCol[H, Any], _BasicCol[I, Any]]
     ) -> SelectTyped[A, B, C, D, E, F, G, H, I]: ...
 
     # slice overloads
     @overload
     def __getitem__[A : SqlValue](
-        self, key : slice[tuple[Column[A]], Clause | None, None]
+        self, key : slice[tuple[_BasicCol[A, Any]], Clause | None, None]
     ) -> SelectTyped[A]: ...
 
     @overload
     def __getitem__[A : SqlValue, B : SqlValue](
-        self, key : slice[tuple[Column[A], Column[B]], Clause | None, None]
+        self, key : slice[tuple[_BasicCol[A, Any], _BasicCol[B, Any]], Clause | None, None]
     ) -> SelectTyped[A, B]: ...
 
     @overload
     def __getitem__[A : SqlValue, B : SqlValue, C : SqlValue](
-        self, key : slice[tuple[Column[A], Column[B], Column[C]], Clause | None, None]
+        self, key : slice[tuple[_BasicCol[A, Any], _BasicCol[B, Any], _BasicCol[C, Any]], Clause | None, None]
     ) -> SelectTyped[A, B, C]: ...
 
     @overload
     def __getitem__[A : SqlValue, B : SqlValue, C : SqlValue, D : SqlValue](
-        self, key : slice[tuple[Column[A], Column[B], Column[C], Column[D]], Clause | None, None]
+        self, key : slice[tuple[_BasicCol[A, Any], _BasicCol[B, Any], _BasicCol[C, Any], _BasicCol[D, Any]], Clause | None, None]
     ) -> SelectTyped[A, B, C, D]: ...
 
     @overload
     def __getitem__[A : SqlValue, B : SqlValue, C : SqlValue, D : SqlValue, E : SqlValue](
-        self, key : slice[tuple[Column[A], Column[B], Column[C], Column[D], Column[E]], Clause | None, None]
+        self, key : slice[tuple[_BasicCol[A, Any], _BasicCol[B, Any], _BasicCol[C, Any], _BasicCol[D, Any], _BasicCol[E, Any]], Clause | None, None]
     ) -> SelectTyped[A, B, C, D, E]: ...
 
     @overload
     def __getitem__[A : SqlValue, B : SqlValue, C : SqlValue, D : SqlValue, E : SqlValue, F : SqlValue](
-        self, key : slice[tuple[Column[A], Column[B], Column[C], Column[D], Column[E], Column[F]], Clause | None, None]
+        self, key : slice[tuple[_BasicCol[A, Any], _BasicCol[B, Any], _BasicCol[C, Any], _BasicCol[D, Any], _BasicCol[E, Any], _BasicCol[F, Any]], Clause | None, None]
     ) -> SelectTyped[A, B, C, D, E, F]: ...
 
     @overload
     def __getitem__[A : SqlValue, B : SqlValue, C : SqlValue, D : SqlValue, E : SqlValue, F : SqlValue, G : SqlValue](
-        self, key : slice[tuple[Column[A], Column[B], Column[C], Column[D], Column[E], Column[F], Column[G]], Clause | None, None]
+        self, key : slice[tuple[_BasicCol[A, Any], _BasicCol[B, Any], _BasicCol[C, Any], _BasicCol[D, Any], _BasicCol[E, Any], _BasicCol[F, Any], _BasicCol[G, Any]], Clause | None, None]
     ) -> SelectTyped[A, B, C, D, E, F, G]: ...
 
     @overload
     def __getitem__[A : SqlValue, B : SqlValue, C : SqlValue, D : SqlValue, E : SqlValue, F : SqlValue, G : SqlValue, H : SqlValue](
-        self, key : slice[tuple[Column[A], Column[B], Column[C], Column[D], Column[E], Column[F], Column[G], Column[H]], Clause | None, None]
+        self, key : slice[tuple[_BasicCol[A, Any], _BasicCol[B, Any], _BasicCol[C, Any], _BasicCol[D, Any], _BasicCol[E, Any], _BasicCol[F, Any], _BasicCol[G, Any], _BasicCol[H, Any]], Clause | None, None]
     ) -> SelectTyped[A, B, C, D, E, F, G, H]: ...
 
     @overload
     def __getitem__[A : SqlValue, B : SqlValue, C : SqlValue, D : SqlValue, E : SqlValue, F : SqlValue, G : SqlValue, H : SqlValue, I : SqlValue](
-        self, key : slice[tuple[Column[A], Column[B], Column[C], Column[D], Column[E], Column[F], Column[G], Column[H], Column[I]], Clause | None, None]
+        self, key : slice[tuple[_BasicCol[A, Any], _BasicCol[B, Any], _BasicCol[C, Any], _BasicCol[D, Any], _BasicCol[E, Any], _BasicCol[F, Any], _BasicCol[G, Any], _BasicCol[H, Any], _BasicCol[I, Any]], Clause | None, None]
     ) -> SelectTyped[A, B, C, D, E, F, G, H, I]: ...
 
     def __getitem__(
-            self, key : Clause | Column | tuple[Column, ...] | slice[Column[Any] | tuple[Column[Any], ...] | None, Clause | None, None]
+            self, key : Clause | _BasicCol | tuple[_BasicCol, ...] | slice[_BasicCol[Any, Any] | tuple[_BasicCol[Any, Any], ...] | None, Clause | None, None]
         ) -> SelectTyped:
 
         if isinstance(key, Clause):
             return self.select.where(key)
 
-        if isinstance(key, Column):
+        if isinstance(key, _BasicCol):
             return self.select(key)
 
         if isinstance(key, tuple):
-            if not all(isinstance(v, Column) for v in key) or len(key) < 1:
-                raise TableIndexError("Keys in tuple for __get_item__ must be `Column`")
+            if not all(isinstance(v, _BasicCol) for v in key) or len(key) < 1:
+                raise TableIndexError("Keys in tuple for __get_item__ must be `_BasicCol`")
 
             return self.select(*key)
 
@@ -147,14 +147,14 @@ class GetItemBuilder[T : SqlValue, *Ts]:
         if step is not None:
             raise TableIndexError("`__getitem__` slice does not support step argument")
         
-        rcols : tuple[Column[Any], ...]
+        rcols : tuple[_BasicCol[Any, Any], ...]
 
         if cols is None:
             rcols = ()
 
         elif isinstance(cols, tuple):
-            if not all(isinstance(v, Column) for v in cols) or len(cols) < 1:
-                raise TableIndexError("Keys in tuple for __get_item__ must be `Column`")
+            if not all(isinstance(v, _BasicCol) for v in cols) or len(cols) < 1:
+                raise TableIndexError("Keys in tuple for __get_item__ must be `_BasicCol`")
             rcols = cols
 
         else:

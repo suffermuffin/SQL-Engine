@@ -256,9 +256,9 @@ class BasicMixin[T, *Ts](ABC):
         Args:
             query (str):
                 SQL query that includes select statement
-            args (tuple[SqlValue, ...] = ()):
+            args (tuple[SqlValue, ...] = `()`):
                 Values for parameterized strings (i.e., `'?'`)
-            returns (type[tuple[RT, *RTs]] | None = None):
+            returns (type[tuple[RT, *RTs]] | None = `None`):
                 Types to cast to return values, if `None` - cast to `tuple[Any, ...]`
 
         Returns:

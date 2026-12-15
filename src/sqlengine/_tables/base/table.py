@@ -4,15 +4,18 @@ import warnings
 from abc import ABC, abstractmethod
 from contextlib import contextmanager
 
-from typing  import Sequence, Literal, Self
+from typing  import overload
+from typing  import Sequence, Literal, Self, Any
 from pathlib import Path
 
 from sqlengine.exceptions import SqlEngineWarning, SqlEngineError, NestedTransactionError
 from sqlengine._core.schema import Schema
 
 from sqlengine._db.connection import ConnectionManager, BasicManager, TransactionManager
+from sqlengine._db.fetch import Fetch
 from sqlengine._sql import gen as sql
 from sqlengine._types.adapters import check_register_types
+from sqlengine._types import SqlValue
 
 from .statements import BasicSelect, BasicStatement
 from ._routines  import validate_attributes
@@ -139,7 +142,8 @@ class BasicMixin[T, *Ts](ABC):
         Creates context manager to use class methods in transaction
 
         Args:
-            autocommit (bool): If `True`, will commit changes at the end of transaction
+            autocommit (bool = `True`): 
+                If `True`, will commit changes at the end of transaction
         """
         
         own = self._connection_manager
@@ -177,17 +181,16 @@ class BasicMixin[T, *Ts](ABC):
         Insert single row
 
         Args:
-            *args (SqlValue): Arguments in order of declared __columns__
+            *args (SqlValue): Arguments in order of declared __colnames__
             **kwargs (SqlValue): Column to value mapping
 
         Example:
-
-        ```python
-        table = MyTable("mydb.db")
-        table.colnames # -> ["ID", "Name", "Age"]
-        table.insert(0, "Daniel", 27)
-        table.insert(ID=1, name="Boris", age=26)
-        ```
+            ```python
+            table = MyTable("mydb.db")
+            table.colnames # -> ["ID", "Name", "Age"]
+            table.insert(0, "Daniel", 27)
+            table.insert(ID=1, name="Boris", age=26)
+            ```
         """
         columns = self._insert_columns(*args, **kwargs)
         query = sql.insert(self.tablename, columns)
@@ -204,13 +207,12 @@ class BasicMixin[T, *Ts](ABC):
             **kwargs (SqlValue): Column to value mapping
 
         Example:
-
-        ```python
-        table = MyTable("mydb.db")
-        table.columns # -> ["ID", "Name", "Age"]
-        table.upsert(0, "Daniel", 27)
-        table.upsert(ID=0, age=21)
-        ```
+            ```python
+            table = MyTable("mydb.db")
+            table.columns # -> ["ID", "Name", "Age"]
+            table.upsert(0, "Daniel", 27)
+            table.upsert(ID=0, age=28)
+            ```
         """
         if len(self.primary) < 1:
             raise SqlEngineError("Can't upsert on tables with no `primary` key, use `update`")
@@ -230,6 +232,49 @@ class BasicMixin[T, *Ts](ABC):
         """
         query = sql.insert(self.tablename, self.colnames)
         return self._connection_manager.executemany(query, rows)
+    
+    
+    @overload
+    def query(
+        self, query : str, args : tuple[SqlValue, ...] = (), *, 
+        returns : None = None
+    ) -> Fetch[tuple[Any, ...]]: ...
+    @overload
+    def query[RT, *RTs](
+        self, query : str, args : tuple[SqlValue, ...] = (), *, 
+        returns : type[tuple[RT, *RTs]]
+    ) -> Fetch[RT, *RTs]: ...
+    def query[RT, *RTs](
+            self, 
+            query : str, 
+            args : tuple[SqlValue, ...] = (), *, 
+            returns : type[tuple[RT, *RTs]] | None = None
+        ) -> Fetch[RT, *RTs] | Fetch[tuple[Any, ...]]:
+        """
+        Query table with custom query
+
+        Args:
+            query (str):
+                SQL query that includes select statement
+            args (tuple[SqlValue, ...] = ()):
+                Values for parameterized strings (i.e., `'?'`)
+            returns (type[tuple[RT, *RTs]] | None = None):
+                Types to cast to return values, if `None` - cast to `tuple[Any, ...]`
+
+        Returns:
+            fetch (Fetch[RT, *RTs]):
+                Fetch instance from `sqlengine._db.fetch`
+
+        Example:
+            ```python
+            count, avg = table.query(
+                "SELECT COUNT(idx), AVG(height) FROM Users WHERE (name != ? OR name IS NULL)",
+                ("John",),
+                returns=tuple[int, float],
+            ).one()
+            ```
+        """
+        return Fetch[RT, *RTs](query, *args, connection_manager=self.connection)
     
 
     def __str__(self) -> str:
@@ -252,14 +297,13 @@ class BasicMixin[T, *Ts](ABC):
     
 
     def __len__(self) -> int: 
-        count = self.connection.fetchone(
-            f"SELECT COUNT(*) FROM {self.tablename}"
-        )
+        
+        count = self.query(
+            f"SELECT COUNT(*) FROM {self.tablename}",
+            returns=tuple[int]
+        ).scalar(0)
 
-        if count is None:
-            raise ValueError("Unreachable")
-
-        return count[0]
+        return count
 
 
     @classmethod

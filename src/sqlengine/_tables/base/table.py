@@ -290,15 +290,20 @@ class BasicMixin[T, *Ts](ABC):
         self, query : str, *args : SqlValue, returns : None = None
     ) -> Fetch[Any, *tuple[Any, ...]]: ...
     @overload
-    def query[RT, *RTs](
+    def query[RT, *RTs]( # type: ignore[overload-overlap]
         self, query : str, *args : SqlValue, returns : type[tuple[RT, *RTs]]
     ) -> Fetch[RT, *RTs]: ...
-    def query[RT, *RTs](
-            self, 
-            query : str, 
-            *args : SqlValue, 
-            returns : type[tuple[RT, *RTs]] | None = None
-        ) -> Fetch[RT, *RTs] | Fetch[Any, *tuple[Any, ...]]:
+    # Only for mypy: it reads `returns=tuple[int]` as `tuple[int, ...]`
+    @overload
+    def query[RT]( # pyright: ignore[reportOverlappingOverload]
+        self, query : str, *args : SqlValue, returns : type[tuple[RT, ...]]
+    ) -> Fetch[RT]: ...
+    def query(
+            self,
+            query : str,
+            *args : SqlValue,
+            returns : type[tuple[Any, ...]] | None = None
+        ) -> Fetch[Any, *tuple[Any, ...]]:
         """
         Query table with custom query
 
@@ -323,7 +328,7 @@ class BasicMixin[T, *Ts](ABC):
             ).one()
             ```
         """
-        return Fetch[RT, *RTs](query, *args, connection_manager=self.connection)
+        return Fetch(query, *args, connection_manager=self.connection)
     
 
     def __str__(self) -> str:

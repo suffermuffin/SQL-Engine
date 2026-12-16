@@ -24,7 +24,7 @@ class SqlTableMixinTyped[T : SqlValue, *Ts](GetItemBuilder[T, *Ts], BasicMixin[T
 
 
     @property
-    def select(self):
+    def select(self) -> SelectBuilder[T, *Ts]:
         return SelectBuilder[T, *Ts](self._connection_manager, self.schema)
 
 

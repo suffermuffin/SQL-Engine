@@ -49,7 +49,7 @@ class _Column[CT: SqlValue, K : Plain | Aggregate](ABC):
         )
 
 
-    @overload
+    @overload # type: ignore[override]
     def __eq__(self, other: None) ->  Check: ... 
     @overload
     def __eq__[K2 : Plain | Aggregate](
@@ -61,14 +61,14 @@ class _Column[CT: SqlValue, K : Plain | Aggregate](ABC):
     ) -> Compare[K | K2]: ...
     @overload
     @deprecated("Comparing a column with a value of the wrong type")
-    def __eq__(self, other: object) -> Never: ...
-    def __eq__(self, other) -> Check | Compare: 
+    def __eq__(self, other: object) -> object: ...
+    def __eq__(self, other) -> Any:
         if other is None:
             return Check(self, "IS NULL")
         return Compare(self, "=", other)
     
     
-    @overload
+    @overload # type: ignore[override]
     def __ne__(self, other: None) ->  Check: ... 
     @overload
     def __ne__[K2 : Plain | Aggregate](
@@ -80,8 +80,8 @@ class _Column[CT: SqlValue, K : Plain | Aggregate](ABC):
     ) -> Compare[K | K2]: ...
     @overload
     @deprecated("Comparing a column with a value of the wrong type")
-    def __ne__(self, other: object) -> Never: ...
-    def __ne__(self, other) -> Check | Compare:
+    def __ne__(self, other: object) -> object: ...
+    def __ne__(self, other) -> Any:
         if other is None:
             return Check(self, "IS NOT NULL")
         return Compare(self, "!=", other)
@@ -196,27 +196,18 @@ class Column[CT: SqlValue](_Column[CT, Plain]):
     """
 
     @overload
-    def __new__(
-        cls, type_: type[CT], *, primary: bool = False, 
+    def __init__[N : SqlValue](
+        self: Column[N], type_: type[N], *, primary: bool = False,
         nullable: Literal[False] = False, name : str | None = None
-    ) -> Column[CT]: ...
+    ) -> None: ...
     @overload
-    def __new__(
-        cls, type_: type[CT], *, primary: bool = False, 
-        nullable: Literal[True], name : str | None = None
-    ) -> Column[CT | None]: ...
-    @overload
-    def __new__(
-        cls, type_: type[CT], *, primary: bool = False, 
+    def __init__[N : SqlValue](
+        self: Column[N | None], type_: type[N], *, primary: bool = False,
         nullable: bool, name : str | None = None
-    ) -> Column[CT | None]: ...
-    def __new__(cls, *args, **kwargs) -> Column[Any]:
-        return super().__new__(cls)
-    
-
+    ) -> None: ...
     def __init__(
-            self, 
-            type_: type[CT], *, 
+            self,
+            type_: type[Any], *,
             primary: bool = False, 
             nullable: bool = False, 
             name: str | None = None
@@ -254,9 +245,11 @@ class Column[CT: SqlValue](_Column[CT, Plain]):
 
 
     @overload
-    def sum(self: Column[bool] | Column[bool | None]) -> AgrColumn[int | None]: ...
+    def sum( # type: ignore[overload-overlap]
+        self: Column[int] | Column[int | None] | Column[bool] | Column[bool | None]
+    ) -> AgrColumn[int | None]: ...
     @overload
-    def sum[N: (int, float)](self: Column[N] | Column[N | None]) -> AgrColumn[N | None]: ...
+    def sum(self: Column[float] | Column[float | None]) -> AgrColumn[float | None]: ...
     def sum(self) -> AgrColumn[Any]:
         """ Aggregate column by `SUM` """
         result_type = int if self.type_ is bool else self.type_

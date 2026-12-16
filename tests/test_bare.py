@@ -1,5 +1,5 @@
 """ Bare tables: declaration, string based statements and clauses """
-from src.base import CHINOOK_DB, TEST_DB, TableTestCase, ensure_chinook, main
+from src.base import CHINOOK_DB, TEST_CSV, TEST_DB, TableTestCase, ensure_chinook, main
 from src.tables import COORDS_DATA, EMPLOYEES_DATA, coord_schema
 
 from sqlengine import exceptions, schema
@@ -210,6 +210,19 @@ class TestBareStatements(TableTestCase):
         for key in ("nme", ("ID", "nme"), "COUNT(*)", "*", "ID FROM Coordinates; --", 1, (), ("ID", 1), slice(1, 2)):
             with self.subTest(key=key), self.assertRaises(exceptions.TableIndexError):
                 self.coord_table[key] # type: ignore[test]
+
+
+    def test_select_conversions(self):
+        table = self.coord_table
+        table.insertmany(COORDS_DATA)
+
+        select = table["ID", "name"].where.lt("ID", 2).then
+        self.assertEqual(select.to_dicts(), [{"ID": 0, "name": "loc0"}, {"ID": 1, "name": "loc1"}])
+        self.assertEqual(list(select.to_dicts(stream_batch_size=1)), [[row] for row in select.to_dicts()])
+
+        select.to_csv(TEST_CSV)
+        with open(TEST_CSV) as file:
+            self.assertEqual(file.read().splitlines(), ["ID,name", "0,loc0", "1,loc1"])
 
 
     def test_delete(self):

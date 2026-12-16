@@ -5,7 +5,6 @@ import os
 import sys
 import unittest
 import warnings
-from typing import Any
 
 from .tables import Coordinates, Employees
 from .utils import CHINOOK_URL, download_file, format_logging

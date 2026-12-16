@@ -8,7 +8,6 @@ from src.tables import COORDS_DATA, CoordinatesTyped, Point
 
 from sqlengine import exceptions
 from sqlengine.typed import Column, SqlTableMixinTyped
-from sqlengine.utils import to_csv, to_dicts, to_dicts_stream
 
 
 class Users(SqlTableMixinTyped[int, str, int | None]):
@@ -431,22 +430,22 @@ class TestTypedConversions(UsersTestCase):
     def test_dicts(self):
         U, table = Users, self.table
 
-        self.assertEqual(to_dicts(table[U.ID == 4]), [{"ID": 4, "name": "c", "boss": 2}])
+        self.assertEqual(table[U.ID == 4].to_dicts(), [{"ID": 4, "name": "c", "boss": 2}])
         self.assertEqual(
-            to_dicts(table.select(U.name, U.ID).where(U.ID > 2)),
+            table.select(U.name, U.ID).where(U.ID > 2).to_dicts(),
             [{"name": "b", "ID": 3}, {"name": "c", "ID": 4}]
         )
         self.assertEqual(
-            to_dicts(table.select(U.name, U.ID.count()).group_by(U.name).having(U.ID.count() > 1)),
+            table.select(U.name, U.ID.count()).group_by(U.name).having(U.ID.count() > 1).to_dicts(),
             [{"name": "b", "COUNT(ID)": 2}]
         )
         self.assertEqual(
-            list(to_dicts_stream(table.select(U.ID).limit(3), 2)),
+            list(table.select(U.ID).limit(3).to_dicts(stream_batch_size=2)),
             [[{"ID": 1}, {"ID": 2}], [{"ID": 3}]]
         )
 
         # string columns return bare select
-        self.assertEqual(to_dicts(table.select("ID").where.eq("ID", 1)), [{"ID": 1}])
+        self.assertEqual(table.select("ID").where.eq("ID", 1).then.to_dicts(), [{"ID": 1}])
 
 
     def test_csv(self):
@@ -454,16 +453,10 @@ class TestTypedConversions(UsersTestCase):
         os.makedirs(TEST_DIR, exist_ok=True)
         self.addCleanup(os.remove, TEST_CSV)
 
-        to_csv(self.table.select(U.ID, U.boss).where(U.ID < 3), TEST_CSV)
+        self.table.select(U.ID, U.boss).where(U.ID < 3).to_csv(TEST_CSV)
 
         with open(TEST_CSV) as file:
             self.assertEqual(file.read().splitlines(), ["ID,boss", "1,", "2,1"])
-
-
-    def test_wrong_type(self):
-        for value in (self.table.delete, Users.ID == 1, "Users"):
-            with self.subTest(value=value), self.assertRaises(TypeError):
-                to_dicts(value) # type: ignore[test]
 
 
 if __name__ == "__main__":

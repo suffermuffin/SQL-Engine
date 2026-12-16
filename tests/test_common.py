@@ -3,6 +3,7 @@ import logging
 import os
 import sqlite3
 import unittest
+from typing import Any
 
 from src.base import (
     CHINOOK_DB,
@@ -24,8 +25,7 @@ from src.tables import (
 
 from sqlengine import exceptions, schema
 from sqlengine._db.connection import ConnectionManager
-from sqlengine.utils import shared_transaction, to_csv, to_dicts, to_dicts_stream
-from sqlengine.utils.connection import copy_table_to_mem
+from sqlengine.utils import shared_transaction
 
 
 class TestConnection(unittest.TestCase):
@@ -428,7 +428,7 @@ class TestTableMethods(TableTestCase):
         self.assertEqual(rows, expected)
 
 
-    def test_memory_utils(self):
+    def test_shared_transaction_in_memory(self):
         table = self.coord_cls(":memory:")
         table.insertmany(COORDS_DATA)
 
@@ -438,8 +438,144 @@ class TestTableMethods(TableTestCase):
 
         self.assertEqual(len(table), len(COORDS_DATA) - 1)
 
-        copy = copy_table_to_mem(table)
+
+    def structure(self, table):
+        """ Everything SQLite knows about the table: its SQL, columns and indexes """
+        conn = table.connection
+        indexes = conn.fetchall("SELECT * FROM pragma_index_list(?) ORDER BY name", table.tablename)
+        return (
+            conn.fetchall("SELECT type, name, sql FROM sqlite_master WHERE tbl_name = ? ORDER BY name", table.tablename),
+            conn.fetchall("SELECT * FROM pragma_table_info(?)", table.tablename),
+            [(index[1:], conn.fetchall("SELECT * FROM pragma_index_xinfo(?)", index[1])) for index in indexes],
+        )
+
+
+    def copy_path(self) -> str:
+        """ Path for a copy, removed after the test """
+        path = TEST_DIR + "copy.db"
+        self.addCleanup(lambda: os.path.exists(path) and os.remove(path)) # type: ignore[func-returns-value]
+        return path
+
+
+    def test_to_memory(self):
+        table = self.coord_table
+        table.insertmany(COORDS_DATA)
+
+        copy = table.to_memory()
+        self.assertIs(type(copy), type(table))
+        self.assertEqual(copy.select.fetch.all(), COORDS_DATA)
+
+        # tables are independent
+        copy.execute("DELETE FROM Coordinates WHERE ID > ?", 3)
+        self.assertEqual(len(table), len(COORDS_DATA))
+
+        # copy of the copy
+        self.assertEqual(copy.to_memory().select.fetch.all(), copy.select.fetch.all())
+
+        with copy.transaction(autocommit=False):
+            copy.insert(100, None, Point(0, 0), 0.0)
+        self.assertIsNone(copy.get(100))
+
+
+    def test_copy_keeps_structure(self):
+        self.coord_table.insertmany(COORDS_DATA)
+        self.coord_table.execute("CREATE INDEX temp_idx ON Coordinates (temp DESC)")
+        self.coord_table.execute("CREATE UNIQUE INDEX part_idx ON Coordinates (name) WHERE ID > 2")
+        self.empl_table.insertmany(EMPLOYEES_DATA) # composite primary key
+
+        for table in (self.coord_table, self.empl_table):
+            with self.subTest(table=table.tablename):
+                copy = table.to_memory()
+                self.assertEqual(self.structure(copy), self.structure(table))
+
+                # primary key still works
+                row : Any = table.select.fetch.one()
+                with self.assertRaises(sqlite3.IntegrityError):
+                    copy.insert(*row)
+                copy.upsert(*row)
+                self.assertEqual(len(copy), len(table))
+
+
+    def test_copy_keeps_custom_sql(self):
+        # table that was not created by the module
+        table = self.coord_table.drop(True)
+        table.execute(
+            "CREATE TABLE coordinates (ID INTEGER, name TEXT UNIQUE DEFAULT 'x', coords POINT, "
+            "temp REAL CHECK (temp < 100), PRIMARY KEY (name, ID)) WITHOUT ROWID"
+        )
+        table.insert(1, "a", Point(1, 1), 1.0)
+
+        copy = table.to_memory()
+        self.assertEqual(self.structure(copy), self.structure(table))
+        self.assertEqual(copy.select.fetch.all(), [(1, "a", Point(1, 1), 1.0)])
+
+
+    def test_to_disk(self):
+        path = self.copy_path()
+        table = self.coord_cls(":memory:")
+        table.insertmany(COORDS_DATA)
+
+        copy = table.to_disk(path)
+        self.addCleanup(copy.connection.close)
+        self.assertIs(type(copy), type(table))
+        self.assertEqual(copy.database, path)
+
+        # rows are in the file
+        reopened = self.coord_cls(path, create=False)
+        self.addCleanup(reopened.connection.close)
+        self.assertEqual(reopened.select.fetch.all(), COORDS_DATA)
+
+        # second table in the same file
+        self.empl_table.insertmany(EMPLOYEES_DATA)
+        empl_copy = self.empl_table.to_disk(path)
+        self.addCleanup(empl_copy.connection.close)
+        self.assertEqual(len(empl_copy), len(EMPLOYEES_DATA))
+        self.assertEqual(len(reopened), len(COORDS_DATA))
+
+
+    def test_to_disk_overwrite(self):
+        path = self.copy_path()
+        table = self.coord_table
+        table.insertmany(COORDS_DATA)
+
+        copy = table.to_disk(path)
+        self.addCleanup(copy.connection.close)
+        table.execute("DELETE FROM Coordinates WHERE ID > ?", 3)
+
+        with self.assertRaises(exceptions.SqlEngineError):
+            table.to_disk(path)
+        self.assertEqual(len(copy), len(COORDS_DATA))
+
+        # failed copy keeps the old table: index name is already taken by another table
+        table.execute("CREATE INDEX taken ON Coordinates (temp)")
+        copy.execute("CREATE TABLE Other (x)")
+        copy.execute("CREATE INDEX taken ON Other (x)")
+        with self.assertRaises(sqlite3.OperationalError):
+            table.to_disk(path, overwrite=True)
+        self.assertEqual(copy.select.fetch.all(), COORDS_DATA)
+
+        copy.execute("DROP TABLE Other")
+        table.to_disk(path, overwrite=True).connection.close()
         self.assertEqual(copy.select.fetch.all(), table.select.fetch.all())
+        self.assertEqual(self.structure(copy), self.structure(table))
+
+
+    def test_copy_errors(self):
+        table = self.coord_table
+        table.insertmany(COORDS_DATA)
+
+        # overwriting the table with itself must not drop it
+        for path in (TEST_DB, os.path.abspath(TEST_DB)):
+            with self.subTest(path=path), self.assertRaises(exceptions.SqlEngineError):
+                table.to_disk(path, overwrite=True)
+
+        with table.transaction(), self.assertRaises(exceptions.TransactionError):
+            table.to_memory()
+
+        self.assertEqual(table.select.fetch.all(), COORDS_DATA)
+
+        with self.assertRaises(exceptions.SqlEngineError):
+            table.drop(True).to_memory()
 
 
     def test_repr_html_missing_table(self):
@@ -467,7 +603,7 @@ class TestTableMethods(TableTestCase):
 
             with self.subTest("Csv One Shot"):
                 table.insertmany(data_1)
-                to_csv(table, TEST_CSV)
+                table.to_csv(TEST_CSV)
 
                 validate_indicies(data_1, TEST_CSV)
 
@@ -475,7 +611,7 @@ class TestTableMethods(TableTestCase):
 
             with self.subTest("Strean Csv"):
                 table.insertmany(data_2)
-                to_csv(table, TEST_CSV, stream_batch_size=2)
+                table.to_csv(TEST_CSV, stream_batch_size=2)
 
                 validate_indicies(data_2, TEST_CSV)
 
@@ -483,7 +619,7 @@ class TestTableMethods(TableTestCase):
 
             with self.subTest("Dict One Shot"):
                 table.insertmany(data_1)
-                dicts = to_dicts(table)
+                dicts = table.to_dicts()
 
                 self.assertEqual(len(dicts), len(data_1))
 
@@ -502,7 +638,7 @@ class TestTableMethods(TableTestCase):
 
                 result : list[dict] = []
 
-                for batch in to_dicts_stream(table, batch_size):
+                for batch in table.to_dicts(stream_batch_size=batch_size):
                     result.extend(batch)
 
                 for dict_, data in zip(result, data_2):

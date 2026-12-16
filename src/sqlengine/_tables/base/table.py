@@ -1,13 +1,14 @@
 import logging
 import warnings
 from abc import ABC, abstractmethod
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Literal, Self, overload
 
 from sqlengine._core.schema import Schema
 from sqlengine._db.connection import BasicManager, ConnectionManager, TransactionManager
+from sqlengine._db.copy import copy_table
 from sqlengine._db.fetch import Fetch
 from sqlengine._sql import gen as sql
 from sqlengine._types import SqlValue
@@ -17,6 +18,7 @@ from sqlengine.exceptions import (
     SqlEngineError,
     SqlEngineWarning,
     TableIndexError,
+    TransactionError,
 )
 
 from ._routines import validate_attributes
@@ -351,6 +353,76 @@ class BasicMixin[T, *Ts](ABC):
         ).scalar(0)
 
         return count
+
+
+    def to_csv(self, filename : str | Path, stream_batch_size : int | None = None) -> None:
+        """ Write whole table to a csv file, same as `select.to_csv()` """
+        self.select.to_csv(filename, stream_batch_size)
+
+
+    @overload
+    def to_dicts(self, stream_batch_size : None = None) -> list[dict[str, SqlValue]]: ...
+    @overload
+    def to_dicts(self, stream_batch_size : int) -> Iterator[list[dict[str, SqlValue]]]: ...
+    def to_dicts(
+            self, stream_batch_size : int | None = None
+        ) -> list[dict[str, SqlValue]] | Iterator[list[dict[str, SqlValue]]]:
+        """ Convert whole table to pandas friendly format, same as `select.to_dicts()` """
+        return self.select.to_dicts(stream_batch_size)
+
+
+    def to_memory(self) -> Self:
+        """
+        Copy table to a new in-memory database
+
+        Returns:
+            table (Self): Table in memory, its mutations don't affect the original
+
+        Example:
+            ```python
+            copy = table.to_memory()
+            copy.execute("DELETE FROM Users")
+            len(table) # original rows are still there
+            ```
+        """
+        return self._copy_to(":memory:")
+
+
+    def to_disk(self, path : str | Path, *, overwrite : bool = False) -> Self:
+        """
+        Copy table to a database file
+
+        Args:
+            path (str | Path):
+                Database file, will be created if it doesn't exist. Other tables in it are not affected
+            overwrite (bool = `False`):
+                If `True`, replaces the table if it already exists in the file, otherwise raises
+
+        Returns:
+            table (Self): Table in the database file
+
+        Example:
+            ```python
+            table.to_disk("backup.db", overwrite=True)
+            ```
+        """
+        return self._copy_to(path, overwrite)
+
+
+    def _copy_to(self, database : str | Path, overwrite : bool = False) -> Self:
+
+        if self.in_transaction():
+            raise TransactionError("Can't copy table inside a transaction, uncommitted changes would be lost")
+
+        manager = ConnectionManager(database, **self.connection.params)
+
+        try:
+            copy_table(self.connection.database, manager.database, self.tablename, overwrite)
+        except BaseException:
+            manager.close()
+            raise
+
+        return self._from_manager(manager)
 
 
     @classmethod

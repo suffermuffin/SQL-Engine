@@ -1,6 +1,8 @@
+import csv
 from abc import ABC, abstractmethod
-from collections.abc import Iterator
-from typing import Self
+from collections.abc import Iterator, Sequence
+from pathlib import Path
+from typing import Any, Self, overload
 
 from sqlengine._core.schema import Schema
 from sqlengine._db.connection import BasicManager
@@ -87,6 +89,68 @@ class BasicSelect[W : ClauseProtocol, T, *Ts](BasicStatement[W], ABC):
             if len(self._columns) == 0 or "*" in self._columns
             else self._columns
         )
+
+
+    def to_csv(self, filename : str | Path, stream_batch_size : int | None = None) -> None:
+        """
+        Write selected rows to a csv file
+
+        Args:
+            filename (str | Path): Path to write to
+            stream_batch_size (int | None): If not None or 0, will stream all rows to csv in batches of provided size
+        """
+        fetch = self.fetch
+
+        with open(filename, 'w', newline='') as file:
+            writer = csv.writer(file)
+            writer.writerow(self._resolve_columns())
+
+            if not stream_batch_size:
+                writer.writerows(fetch.all())
+                return
+
+            for rows in fetch.itermany(stream_batch_size):
+                writer.writerows(rows)
+
+
+    @overload
+    def to_dicts(self, stream_batch_size : None = None) -> list[dict[str, SqlValue]]: ...
+    @overload
+    def to_dicts(self, stream_batch_size : int) -> Iterator[list[dict[str, SqlValue]]]: ...
+    def to_dicts(
+            self, stream_batch_size : int | None = None
+        ) -> list[dict[str, SqlValue]] | Iterator[list[dict[str, SqlValue]]]:
+        """
+        Convert selected rows to pandas friendly format
+
+        Args:
+            stream_batch_size (int | None): If not None, rows are not loaded all at once,
+                but returned as an iterator over batches of provided size
+
+        Returns:
+            out (list[dict[str, SqlValue]] | Iterator[list[dict[str, SqlValue]]]):
+                list of rows mappings or iterator over such lists
+
+        Example:
+
+            ```python
+            import pandas as pd
+
+            df = pd.DataFrame(table.select.to_dicts())
+
+            for batch in table.select.to_dicts(stream_batch_size=100):
+                process_batch(batch)
+            ```
+        """
+        columns = self._resolve_columns()
+
+        def convert(rows : Sequence[tuple[Any, ...]]) -> list[dict[str, SqlValue]]:
+            return [dict(zip(columns, row)) for row in rows]
+
+        if stream_batch_size is None:
+            return convert(self.fetch.all())
+
+        return map(convert, self.fetch.itermany(stream_batch_size))
 
 
     def _repr_html_(self):

@@ -202,6 +202,32 @@ class TestTableMethods(TableTestCase):
         )
 
 
+    def test_get(self):
+        coords, empl = self.coord_table, self.empl_table
+        coords.insertmany(COORDS_DATA)
+        empl.insertmany(EMPLOYEES_DATA)
+
+        for row in COORDS_DATA:
+            self.assertEqual(coords.get(row[0]), row)
+
+        # composite primary key
+        for row in EMPLOYEES_DATA:
+            self.assertEqual(empl.get(row[0], row[1]), row)
+
+        self.assertIsNone(coords.get(100))
+        self.assertIsNone(empl.get(0, "unknown"))
+
+
+    def test_get_errors(self):
+        for table, key in (
+            (self.coord_table, ()),
+            (self.coord_table, (0, "loc0")),
+            (self.empl_table,  (0, )),
+        ):
+            with self.subTest(key=key), self.assertRaises(exceptions.TableIndexError):
+                table.get(*key)
+
+
     def test_transaction_nesting(self):
 
         with self.assertRaises(exceptions.NestedTransactionError):

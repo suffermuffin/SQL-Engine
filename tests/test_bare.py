@@ -1,6 +1,6 @@
 """ Bare tables: declaration, string based statements and clauses """
 from src.base import CHINOOK_DB, TEST_DB, TableTestCase, ensure_chinook, main
-from src.tables import COORDS_DATA, EMPLOYEES_DATA, Point, coord_schema
+from src.tables import COORDS_DATA, EMPLOYEES_DATA, coord_schema
 
 from sqlengine import exceptions, schema
 from sqlengine.bare import Primary, SqlTableMixinBare
@@ -73,9 +73,9 @@ class TestBareDeclaration(TableTestCase):
 
             with table.transaction():
                 table.insert("sql_col1_value", 1.0, "val_value", 0)
-                row = table['sql_col1_value', 0]
+                row = table.get('sql_col1_value', 0)
 
-                self.assertEqual(len(row), 4)
+                self.assertEqual(row, ("sql_col1_value", 1.0, "val_value", 0))
 
                 table.drop(True)
 
@@ -159,35 +159,19 @@ class TestBareDeclaration(TableTestCase):
 
             iidx, iage, iname = (0, 20, "John")
             table.insert(ID=iidx, Age=iage, Name=iname) # type: ignore[TODO]
-            idx, name, age = table[iidx]
-
-            self.assertEqual(idx,  iidx)
-            self.assertEqual(name, iname)
-            self.assertEqual(age,  iage)
+            self.assertEqual(table.get(iidx), (iidx, iname, iage))
 
             uidx, uage = (1, 14)
             table.upsert(ID=uidx, age=uage) # type: ignore[TODO]
-            idx, name, age = table[uidx]
-
-            self.assertEqual(idx,  uidx)
-            self.assertIsNone(name)
-            self.assertEqual(age,  uage)
+            self.assertEqual(table.get(uidx), (uidx, None, uage))
 
             uidx, uage = (1, 20)
             table.upsert(uidx, age=uage)
-            idx, name, age = table[uidx]
-
-            self.assertEqual(idx,  uidx)
-            self.assertIsNone(name)
-            self.assertEqual(age,  uage)
+            self.assertEqual(table.get(uidx), (uidx, None, uage))
 
             uname = "Boris"
             table.upsert(uidx, name=uname)
-            idx, name, age = table[uidx]
-
-            self.assertEqual(idx,  uidx)
-            self.assertEqual(name, uname)
-            self.assertEqual(age,  uage)
+            self.assertEqual(table.get(uidx), (uidx, uname, uage))
 
 
     def test_upsert_only_primary(self):
@@ -209,48 +193,23 @@ class TestBareStatements(TableTestCase):
         ensure_chinook()
 
 
-    def test_getitem_single_primary(self):
-
-        cases = [
-            slice(1, 6, 2),
-            slice(10, 6, -1),
-            slice(None, 5, None),
-            slice(None, 100, None),
-            slice(None, None, 3),
-            slice(None, None, 100),
-        ]
+    def test_getitem(self):
         table = self.coord_table
+        table.insertmany(COORDS_DATA)
 
-        with table.transaction():
-            table.insertmany(COORDS_DATA)
+        self.assertEqual(table["name"].fetch.all(), [(row[1],) for row in COORDS_DATA])
+        self.assertEqual(table["temp", "ID"].fetch.all(), [(row[3], row[0]) for row in COORDS_DATA])
+        self.assertEqual(table["name"].where.eq("ID", 3).then.fetch.all(), [("loc3",)])
 
-            for s in cases:
-                with self.subTest(slice=s):
-                    for row_or, row_re in zip(COORDS_DATA[s], self.coord_table[s]):
-                        self.assertEqual(row_or[0], row_re[0])
-                        self.assertEqual(row_or[1], row_re[1])
-                        self.assertIsInstance(row_re[2], Point)
-                        assert isinstance(row_re[2], Point)
-                        self.assertEqual(row_or[2].x, row_re[2].x)
-                        self.assertEqual(row_or[2].y, row_re[2].y)
-                        self.assertEqual(row_or[3],   row_re[3])
+        # names are case-insensitive, same as in SQLite
+        self.assertEqual(table["NAME"].build(), table.select("name").build())
 
 
-    def test_getitem_double_primary(self):
-
-        table = self.empl_table
-
-        cases = [(keys[0], keys[1]) for keys in EMPLOYEES_DATA]
-
-        table.insertmany(EMPLOYEES_DATA)
-
-        for i, (k1, k2) in enumerate(cases):
-            with self.subTest(key=(k1, k2)):
-                re_row = table[k1, k2]
-                or_row = EMPLOYEES_DATA[i]
-                self.assertEqual(len(re_row), len(or_row))
-                for val_re, val_or in zip(re_row, or_row):
-                    self.assertEqual(val_re, val_or)
+    def test_getitem_errors(self):
+        # only declared columns are accepted, so values can't get into the query
+        for key in ("nme", ("ID", "nme"), "COUNT(*)", "*", "ID FROM Coordinates; --", 1, (), ("ID", 1), slice(1, 2)):
+            with self.subTest(key=key), self.assertRaises(exceptions.TableIndexError):
+                self.coord_table[key] # type: ignore[test]
 
 
     def test_delete(self):
@@ -263,8 +222,7 @@ class TestBareStatements(TableTestCase):
         length_after = len(table)
         self.assertEqual(length_init - 1, length_after)
 
-        with self.assertRaises(exceptions.TableIndexError):
-            table[0]
+        self.assertIsNone(table.get(0))
 
 
     def test_multiple_statements(self):
@@ -277,8 +235,7 @@ class TestBareStatements(TableTestCase):
 
         self.assertEqual(len(table), len(COORDS_DATA) - 1)
 
-        loc = table[1][1]
-        self.assertEqual(loc, "new_loc")
+        self.assertEqual(table["name"].where.eq("ID", 1).then.fetch.scalar(), "new_loc")
 
 
     def test_statements_in_transaction(self):
@@ -292,8 +249,7 @@ class TestBareStatements(TableTestCase):
             table.update.set("name", "new_loc").where.eq("ID", 1).then.execute()
 
             self.assertEqual(len(table), len(COORDS_DATA) - 1)
-            loc = table[1][1]
-            self.assertEqual(loc, "new_loc")
+            self.assertEqual(table["name"].where.eq("ID", 1).then.fetch.scalar(), "new_loc")
 
 
     def test_select_statements(self):
@@ -584,8 +540,7 @@ class TestBareStatements(TableTestCase):
         table.delete.where.eq("ID", 7).then.execute()
         self.assertEqual(len(table), initial_len - 1)
 
-        with self.assertRaises(exceptions.TableIndexError):
-            table[7]
+        self.assertIsNone(table.get(7))
 
         # Can't delete without where
         with self.assertRaises(exceptions.SqlEngineError):

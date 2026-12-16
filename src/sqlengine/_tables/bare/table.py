@@ -1,8 +1,9 @@
 import logging
-from typing import overload
+from typing import Any
 
-from sqlengine._types import FetchRow, SqlValue
-from sqlengine.exceptions import TableIndexError
+from sqlengine._sql import gen as sql
+from sqlengine._types import SqlValue
+from sqlengine.exceptions import SqlEngineError, TableIndexError
 
 from ..base import BasicMixin
 from ._routines import get_dunders
@@ -54,98 +55,36 @@ class SqlTableMixinBare[T : SqlValue, *Ts](BasicMixin[T, *Ts], abstract=True):
         cls.__pytypes__   = dunders["pytypes"]
 
     
-    @overload
-    def __getitem__(self, key : tuple[SqlValue, ...] | SqlValue) -> FetchRow: ...
-    @overload
-    def __getitem__(self, key : slice) -> list[FetchRow]: ...
-    # TODO: redo to table["Column"].where.eq(n).then.fetch
-    def __getitem__(
-            self, key : tuple[SqlValue, ...] | SqlValue | slice
-        ) -> FetchRow | list[FetchRow]:
-        """ Get row by primary key """
+    def __getitem__(self, key : str | tuple[str, ...]) -> SelectBare[Any, *tuple[Any, ...]]:
+        """
+        Select columns by their names. Unlike `select`, accepts only names of
+        the declared columns and not any SQL expression
 
-        if len(self.primary) < 1:
-            raise TableIndexError("Can't get item on bare tables without primary keys")
+        Example:
 
+        ```python
+        table["Name", "Salary"].where.gt("Salary", 100).then.fetch.all()
+        ```
+        """
+        names = key if isinstance(key, tuple) else (key, )
 
-        if len(self.primary) > 1 and not (isinstance(key, tuple) and len(key) == len(self.primary)):
-            raise TableIndexError(
-                "`key` expected to be a tuple of equal length to "
-                "`primary` for multi index tables"
-            )
-            
-        select = self.select
+        if not names:
+            raise TableIndexError("Key in `__getitem__` is an empty tuple, expected at least one column name")
 
-        
-        def resolve_slice(key : slice) -> tuple[int, int, int]:
-            
-            primary = self.primary[0]
-
-            if key.start is None:
-                start = select(f"MIN({primary})").fetch.scalar(default=0)
-                select.reset()
-            else:
-                start = key.start
-
-            if key.stop is None:
-                stop = select(f"MAX({primary})").fetch.scalar(default=0)
-                select.reset()
-            else:
-                stop = key.stop
-
-            if key.step is None:
-                step = 1
-            else:
-                step = key.step
-
-            if not (isinstance(start, int) and isinstance(stop, int)):
+        for name in names:
+            if not isinstance(name, str):
                 raise TableIndexError(
-                    "Looks like `primary` key "
-                    "is not integer type, or you passed non-integer slice"
+                    "Keys in `__getitem__` must be column names of type `str`, "
+                    f"got {name!r} of type `{type(name).__name__}`"
                 )
-            
-            return start, stop, step
-            
-        
-        if isinstance(key, slice):
-            
-            primary = self.primary[0]
-            start, stop, step = resolve_slice(key)
 
-            if abs(step) == 1:
-                _start = min(start, stop)
-                _stop  = max(start, stop)
-                
-                select.order_by(primary, step > 0).where.between(primary, _start, _stop)
-                return select.fetch.all()
-            
-            ids = [i for i in range(start, stop, step)]
-  
-            select.order_by(primary, step > 0).where.in_(primary, ids)
-            return select.fetch.all()
-        
-        
-        if isinstance(key, tuple):
+        try:
+            columns = sql.resolve_columns(names, self.colnames)
+        except SqlEngineError as e:
+            raise TableIndexError(str(e)) from e
 
-            for col, val in zip(self.primary, key):
-                select.where.eq(col, val)
+        return self.select(*columns)
 
-            out = select.fetch.first()
-
-            if out is None:
-                raise TableIndexError(f"Key `{key}` is not in the table index")
-
-            return out
-
-        select.where.eq(self.primary[0], key)
-        
-        out = select.fetch.first()
-        
-        if out is None:
-            raise TableIndexError(f"Key `{key}` is not in the table index")
-        
-        return out
-    
 
     @property
     def update(self) -> UpdateBare:

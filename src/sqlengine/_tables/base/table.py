@@ -16,6 +16,7 @@ from sqlengine.exceptions import (
     NestedTransactionError,
     SqlEngineError,
     SqlEngineWarning,
+    TableIndexError,
 )
 
 from ._routines import validate_attributes
@@ -233,7 +234,36 @@ class BasicMixin[T, *Ts](ABC):
         """
         query = sql.insert(self.tablename, self.colnames)
         return self._connection_manager.executemany(query, rows)
-    
+
+
+    def get(self, *key : SqlValue) -> tuple[T, *Ts] | None:
+        """
+        Get single row by its `primary` key
+
+        Args:
+            *key (SqlValue): Values of the primary key in order of declared `primary`
+
+        Returns:
+            row (tuple[T, *Ts] | None): Found row or `None`
+
+        Example:
+            ```python
+            table.get(9)
+            table.get(3, "test3") # primary key of two columns
+            ```
+        """
+        if len(self.primary) < 1:
+            raise TableIndexError("Can't get row from a table without `primary` key")
+
+        if len(key) != len(self.primary):
+            raise TableIndexError(
+                f"Expected values for primary key {self.primary}, got {len(key)} value(s)"
+            )
+
+        where = " AND ".join(f"{col} = ?" for col in self.primary)
+        query = f"SELECT * FROM {sql.quote(self.tablename)} WHERE {where}"
+        return Fetch[T, *Ts](query, *key, connection_manager=self.connection).first()
+
 
     def execute(self, query : str, *args : Any) -> None:
         """ 

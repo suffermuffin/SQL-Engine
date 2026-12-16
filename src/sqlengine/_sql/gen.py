@@ -91,6 +91,13 @@ def delete_rows(tablename : str, where_clause : str) -> str:
     return f"DELETE FROM {tablename} WHERE {where_clause};"
 
 
+def update_rows(tablename : str, setters : Sequence[str], where_clause : str = "") -> str:
+    """ Creates update query, where `setters` are expressions like `column = ?` """
+    assert_str_seq(setters)
+    where = f" WHERE {where_clause}" if where_clause else ""
+    return f"UPDATE {tablename} SET {format_list(setters, brackets=False)}{where};"
+
+
 def table_exists(tablename : str = "?"):
     query = (
         "SELECT 1 FROM sqlite_master "

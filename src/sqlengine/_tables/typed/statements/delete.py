@@ -1,19 +1,12 @@
-from sqlengine._sql import gen as sql
-from sqlengine.exceptions import SqlEngineError
+from typing import Any, Self
 
-from .statement import MutationalStatementTyped
-
-
-class DeleteTyped(MutationalStatementTyped):
-
-    def execute(self) -> None:
-
-        clause, args = self._rwhere() or (None, ())
-        
-        if not clause:
-            raise SqlEngineError("Delete statement must have a where clause")
-        
-        query = sql.delete_rows(self._tableschema["tablename"], clause)
-        self._connection.execute(query, *args)
+from ...base import BasicDelete
+from ..clause import Clause, Plain
 
 
+class DeleteTyped(BasicDelete[Clause[Any]]):
+
+    def where(self, clause : Clause[Plain]) -> Self:
+        """ Delete only rows that match the clause """
+        self._where = clause
+        return self

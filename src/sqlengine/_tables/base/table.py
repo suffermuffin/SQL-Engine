@@ -19,7 +19,7 @@ from sqlengine.exceptions import (
 )
 
 from ._routines import validate_attributes
-from .statements import BasicSelect, BasicStatement
+from .statements import BasicDelete, BasicSelect, BasicUpdate
 
 logger = logging.getLogger("sqlengine")
 
@@ -44,8 +44,6 @@ class BasicMixin[T, *Ts](ABC):
         cls.__detect_types__ = int(check_register_types(cls.__pytypes__))
         
         validate_attributes(cls)
-        
-        return
     
     
     @classmethod
@@ -101,13 +99,13 @@ class BasicMixin[T, *Ts](ABC):
 
     @property
     @abstractmethod
-    def update(self) -> BasicStatement:
+    def update(self) -> BasicUpdate:
         """ UPDATE statement builder and executor """
 
 
     @property
     @abstractmethod
-    def delete(self) -> BasicStatement:
+    def delete(self) -> BasicDelete:
         """ DELETE statement builder and executor """
     
 

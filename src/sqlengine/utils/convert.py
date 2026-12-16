@@ -1,27 +1,30 @@
 import csv
 from collections.abc import Generator
+from typing import Any
 
-from sqlengine._tables.bare import SqlTableMixinBare
 from sqlengine._tables.bare.clause import Where
-from sqlengine._tables.bare.statements import SelectBare as Select
+from sqlengine._tables.base import BasicMixin, BasicSelect
 from sqlengine._types import SqlValue
 
+type Convertible = BasicSelect | Where[Any] | BasicMixin
 
-def _get_select(builder : Select | Where[Select] | SqlTableMixinBare) -> Select:
+
+def _get_select(builder : Convertible) -> BasicSelect:
     
-    match builder:
-        case Where():
-            return builder.then
-        case SqlTableMixinBare():
-            return builder.select
-        case Select():
-            return builder
-        case _:
-            raise TypeError(f"Unexpected builder type {type(builder)}")
+    if isinstance(builder, Where):
+        builder = builder.then
+
+    if isinstance(builder, BasicMixin):
+        return builder.select
+
+    if isinstance(builder, BasicSelect):
+        return builder
+
+    raise TypeError(f"Unexpected builder type {type(builder)}")
 
 
 def to_csv(
-        builder : Select | Where[Select] | SqlTableMixinBare, 
+        builder : Convertible, 
         filename : str, 
         stream_batch_size : int | None = None
     ) -> None:
@@ -29,33 +32,33 @@ def to_csv(
     Writes query or whole table to a csv file
     
     Args:
-        builder (Select | Where[Select] | SqlTableMixin): Object to convert to csv
+        builder (BasicSelect | Where | BasicMixin): Table or select statement to convert to csv
         filename (str): Path to write to
         stream_batch_size (int | None): If not None or 0, will stream all rows to csv in batches of provided size
     """
     
-    builder = _get_select(builder)
-    columns = builder._resolve_columns()
+    select  = _get_select(builder)
+    columns = select._resolve_columns()
     
     with open(filename, 'w', newline='') as file:
         writer = csv.writer(file)
         writer.writerow(columns)
         
         if not stream_batch_size:
-            repr_rows = builder.fetch.all()
+            repr_rows = select.fetch.all()
             writer.writerows(repr_rows)
             return
         
-        for rows in builder.fetch.itermany(stream_batch_size):
+        for rows in select.fetch.itermany(stream_batch_size):
             writer.writerows(rows)
 
 
-def to_dicts(builder : Select | Where[Select] | SqlTableMixinBare) -> list[dict[str, SqlValue]]:
+def to_dicts(builder : Convertible) -> list[dict[str, SqlValue]]:
     """ 
     Converts query or whole table to pandas friendly format
 
     Args:
-        builder (Select | Where[Select] | SqlTableMixin): Object to convert to list of dicts
+        builder (BasicSelect | Where | BasicMixin): Table or select statement to convert to list of dicts
 
     Returns:
         out (list[dict[str, SqlValue]]): list of rows mappings
@@ -69,23 +72,23 @@ def to_dicts(builder : Select | Where[Select] | SqlTableMixinBare) -> list[dict[
     ```
     """
     
-    builder = _get_select(builder)
+    select  = _get_select(builder)
     
-    columns = builder._resolve_columns()
-    rows = builder.fetch.all()
+    columns = select._resolve_columns()
+    rows = select.fetch.all()
 
     return [dict(zip(columns, row)) for row in rows]
 
 
 def to_dicts_stream(
-        builder : Select | Where[Select] | SqlTableMixinBare, 
+        builder : Convertible, 
         batch_size : int
     ) -> Generator[list[dict[str, SqlValue]], None, None]:
     """
     Converts query or whole table to pandas friendly format and yields it in batches
 
     Args:
-        builder (Select | Where[Select] | SqlTableMixin): Object to convert to list of dicts
+        builder (BasicSelect | Where | BasicMixin): Table or select statement to convert to list of dicts
         batch_size (int): Size of each yielded batch
 
     Yields:
@@ -106,9 +109,9 @@ def to_dicts_stream(
     ```
     """
     
-    builder = _get_select(builder)
+    select  = _get_select(builder)
     
-    columns = builder._resolve_columns()
+    columns = select._resolve_columns()
 
-    for rows in builder.fetch.itermany(batch_size):
+    for rows in select.fetch.itermany(batch_size):
         yield [dict(zip(columns, row)) for row in rows]

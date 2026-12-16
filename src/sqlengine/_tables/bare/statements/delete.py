@@ -1,20 +1,14 @@
-from sqlengine._sql import gen as sql
-from sqlengine._types import SqlValue
-from sqlengine.exceptions import SqlEngineError
+from typing import Any, Self
 
-from .statement import MutationalStatementBare
+from ...base import BasicDelete
+from ..clause import Where
 
 
-class DeleteBare(MutationalStatementBare):
+class DeleteBare(BasicDelete[Where[Any]]):
 
-    def _build(self, where_clause : str, *args : SqlValue) -> tuple[str, tuple[SqlValue, ...]]:
-        
-        if not where_clause:
-            raise SqlEngineError("Delete statement must have a where clause")
-        
-        query = sql.delete_rows(self._tableschema["tablename"], where_clause)
-        return query, args
-    
-    
-    def _reset(self) -> None:
-        pass
+    @property
+    def where(self) -> Where[Self]:
+        """ Where clause builder """
+        if self._where is None:
+            self._where = Where(self)
+        return self._where

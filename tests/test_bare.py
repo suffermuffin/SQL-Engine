@@ -1,5 +1,5 @@
 """ Bare tables: declaration, string based statements and clauses """
-from src.base import CHINOOK_DB, TEST_CSV, TEST_DB, TableTestCase, ensure_chinook, main
+from src.base import CHINOOK_DB, TEST_DB, TableTestCase, ensure_chinook, main
 from src.tables import COORDS_DATA, EMPLOYEES_DATA, Point, coord_schema
 
 from sqlengine import exceptions, schema
@@ -550,6 +550,32 @@ class TestBareStatements(TableTestCase):
         self.assertEqual(names, ["updated", "updated", "updated"])
 
 
+    def test_update_without_setters(self):
+        with self.assertRaises(exceptions.SqlEngineError):
+            self.coord_table.update.where.eq("ID", 1).then.execute()
+
+
+    def test_mutations_reset(self):
+        table = self.coord_table
+
+        update = table.update("temp", 1.0).where.eq("ID", 1).then
+        update.reset()
+        update("name", "new").where.eq("ID", 2)
+        self.assertEqual(update.build(), ("UPDATE Coordinates SET name = ? WHERE ID = ?;", ("new", 2)))
+
+        # dropped clause must not turn into deletion of the whole table
+        delete = table.delete.where.eq("ID", 1).then
+        delete.reset()
+        with self.assertRaises(exceptions.SqlEngineError):
+            delete.execute()
+
+
+    def test_where_repr_html(self):
+        table = self.coord_table
+        self.assertIn("<table", table.select.where.eq("ID", 1)._repr_html_() or "")
+        self.assertIsNone(table.delete.where.eq("ID", 1)._repr_html_())
+
+
     def test_delete_execute(self):
         table = self.coord_table
         table.insertmany(COORDS_DATA)
@@ -594,74 +620,6 @@ class TestBareStatements(TableTestCase):
 
         expected_positions = [(row[0], row[1]) for row in EMPLOYEES_DATA if row[4] == "pos0" or row[0] == 3]
         self.assertEqual(len(rows), len(expected_positions))
-
-
-class TestBareConversions(TableTestCase):
-
-    def test_conversions(self):
-
-        from sqlengine.utils import to_csv, to_dicts, to_dicts_stream
-
-        table = self.coord_table
-
-        def validate_indicies(data : list[tuple], path : str):
-            with open(path, 'r') as f:
-                for i, line in enumerate(f.readlines()):
-                    row = tuple(line.strip().split(','))
-                    if i == 0:
-                        self.assertEqual(row, table.colnames)
-                        continue
-                    self.assertEqual(data[i-1][0], int(row[0]))
-
-
-        _half = len(COORDS_DATA)//2
-        data_1, data_2  = COORDS_DATA[_half:], COORDS_DATA[:_half]
-
-        with table.transaction(autocommit=False) as tx:
-
-            with self.subTest("Csv One Shot"):
-                table.insertmany(data_1)
-                to_csv(table, TEST_CSV)
-
-                validate_indicies(data_1, TEST_CSV)
-
-            tx.rollback()
-
-            with self.subTest("Strean Csv"):
-                table.insertmany(data_2)
-                to_csv(table, TEST_CSV, stream_batch_size=2)
-
-                validate_indicies(data_2, TEST_CSV)
-
-            tx.rollback()
-
-            with self.subTest("Dict One Shot"):
-                table.insertmany(data_1)
-                dicts = to_dicts(table)
-
-                self.assertEqual(len(dicts), len(data_1))
-
-                for dict_, data in zip(dicts, data_1):
-                    self.assertEqual(table.colnames, tuple(dict_.keys()))
-                    self.assertEqual(data, tuple(dict_.values()))
-
-            tx.rollback()
-
-            with self.subTest("Dict Stream"):
-
-                batch_size = 2
-                table.insertmany(data_2)
-
-                assert len(table) == len(data_2)
-
-                result : list[dict] = []
-
-                for batch in to_dicts_stream(table, batch_size):
-                    result.extend(batch)
-
-                for dict_, data in zip(result, data_2):
-                    self.assertEqual(table.colnames, tuple(dict_.keys()))
-                    self.assertEqual(data, tuple(dict_.values()))
 
 
 if __name__ == "__main__":

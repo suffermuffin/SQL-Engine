@@ -1,96 +1,74 @@
 from abc import ABC, abstractmethod
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator
 from typing import Self
 
 from sqlengine._core.schema import Schema
 from sqlengine._db.connection import BasicManager
 from sqlengine._db.fetch import Fetch
+from sqlengine._sql import gen as sql
 from sqlengine._sql.query import SelectQuery
 from sqlengine._types import SqlValue
+from sqlengine.exceptions import SqlEngineError
 
 from .clause import ClauseProtocol
 
 
-class BasicStatement(ABC):
+class BasicStatement[W : ClauseProtocol](ABC):
     """
-    Statement object that helps you build queries and execute them
-    """
-    
-    @property
-    @abstractmethod
-    def _where(self) -> ClauseProtocol | None: ...
+    Statement object that helps you build queries and execute them.
 
+    Holds the state in its final form (column names and clauses), subclasses
+    only translate arguments of their API into it. `W` is a type of the clause.
+    """
 
     def __init__(self, connection : BasicManager, tableschema : Schema) -> None:
         self._tableschema = tableschema
         self._connection  = connection
+        self.reset()
 
 
-    def _rwhere(self) -> tuple[str, tuple[SqlValue, ...]] | None:
-        """ Resolves where clause """
-        if self._where is None:
-            return None
-        return self._where.build()
-
-
-
-class BasicSelect[T, *Ts](BasicStatement, ABC):
-
-    _limit : tuple[int, int | None] | None
-
-    @property
-    @abstractmethod
-    def _having(self) -> ClauseProtocol | None: ...
-
-    
-    @abstractmethod
-    def order_by(self, *args, **kwargs) -> Self: ...
-
-    
-    @abstractmethod
-    def group_by(self, *columns) -> Self: ...
+    def reset(self) -> None:
+        """ Reset statement to reuse the object """
+        self._where : W | None = None
 
 
     @abstractmethod
-    def limit(self, limit : int, offset : int | None = None) -> Self: ...
+    def build(self) -> tuple[str, tuple[SqlValue, ...]]:
+        """ Build complete expression with sorted arguments and operations """
 
 
-    @abstractmethod
-    def __call__(self, *args) -> "BasicSelect":  ...
-
-    
-    @abstractmethod
-    def _rcols(self) -> Sequence[str]:
-        """ Resolves column names """
+    def _build_where(self) -> tuple[str, tuple[SqlValue, ...]]:
+        return self._where.build() if self._where is not None else ("", ())
 
 
-    @abstractmethod
-    def _rgroups(self) -> Sequence[str]:
-        """ Resolves group by column names """
+
+class BasicSelect[W : ClauseProtocol, T, *Ts](BasicStatement[W], ABC):
+
+    def reset(self) -> None:
+        super().reset()
+        self._columns  : list[str]                     = []
+        self._group_by : list[str]                     = []
+        self._order    : list[tuple[str, bool]]        = []
+        self._limit    : tuple[int, int | None] | None = None
+        self._having   : W | None                      = None
 
 
-    @abstractmethod
-    def _rorder(self) -> Sequence[tuple[str, bool]]:
-        """ Resolves order by """
+    def limit(self, limit : int, offset : int | None = None) -> Self:
+        """ Limit number of returned rows """
+        self._limit = (limit, offset)
+        return self
 
 
-    def _rhaving(self) -> tuple[str, tuple[SqlValue, ...]] | None:
-        """ Resolves having clause """
-        if self._having is None:
-            return None
-        return self._having.build()
-
-
-    def _build_query(self) -> tuple[str, tuple[SqlValue, ...]]:
+    def build(self) -> tuple[str, tuple[SqlValue, ...]]:
 
         builder = SelectQuery(
             self._tableschema["tablename"]
         )\
-            .set_cols(self._rcols())\
-            .set_where(self._rwhere())\
-            .set_group(self._rgroups())\
-            .set_having(self._rhaving())\
-            .set_order(self._rorder())\
+            .set_cols(self._columns)\
+            .set_where(self._build_where())\
+            .set_group(self._group_by)\
+            .set_having(self._having.build() if self._having is not None else None)\
+            .set_order(self._order)\
             .set_limit(self._limit)
 
         return builder.get_query()
@@ -98,8 +76,17 @@ class BasicSelect[T, *Ts](BasicStatement, ABC):
 
     @property
     def fetch(self) -> Fetch[T, *Ts]:
-        query, args = self._build_query()
+        query, args = self.build()
         return Fetch[T, *Ts](query, *args, connection_manager=self._connection)
+
+
+    def _resolve_columns(self) -> list[str]:
+        """ Names of the returned columns """
+        return (
+            list(self._tableschema["columns"])
+            if len(self._columns) == 0 or "*" in self._columns
+            else self._columns
+        )
 
 
     def _repr_html_(self):
@@ -113,3 +100,44 @@ class BasicSelect[T, *Ts](BasicStatement, ABC):
     def __iter__(self) -> Iterator[tuple[T, *Ts]]:
         """ Select statement rows iterator, same as `fetch.iter()` """
         return iter(self.fetch)
+
+
+
+class BasicMutation[W : ClauseProtocol](BasicStatement[W], ABC):
+
+    def execute(self) -> None:
+        """ Execute built statement """
+        query, args = self.build()
+        self._connection.execute(query, *args)
+
+
+
+class BasicUpdate[W : ClauseProtocol](BasicMutation[W], ABC):
+
+    def reset(self) -> None:
+        super().reset()
+        self._set_cols : list[str]      = []
+        self._set_args : list[SqlValue] = []
+
+
+    def build(self) -> tuple[str, tuple[SqlValue, ...]]:
+
+        if not self._set_cols:
+            raise SqlEngineError("Update statement must set at least one column")
+
+        where_clause, args = self._build_where()
+        query = sql.update_rows(self._tableschema["tablename"], self._set_cols, where_clause)
+        return query, (*self._set_args, *args)
+
+
+
+class BasicDelete[W : ClauseProtocol](BasicMutation[W], ABC):
+
+    def build(self) -> tuple[str, tuple[SqlValue, ...]]:
+
+        where_clause, args = self._build_where()
+
+        if not where_clause:
+            raise SqlEngineError("Delete statement must have a where clause")
+
+        return sql.delete_rows(self._tableschema["tablename"], where_clause), args

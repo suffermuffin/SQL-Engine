@@ -1,4 +1,4 @@
-from .statements import BasicSelect, BasicStatement
+from .statements import BasicDelete, BasicSelect, BasicStatement, BasicUpdate
 from .table import BasicMixin
 
-__all__ = ["BasicMixin", "BasicSelect", "BasicStatement"]
+__all__ = ["BasicDelete", "BasicMixin", "BasicSelect", "BasicStatement", "BasicUpdate"]

@@ -1,14 +1,13 @@
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, Self
+from typing import Self
 
 from sqlengine._sql import gen as sql
 from sqlengine._types import SqlValue
 
-if TYPE_CHECKING:
-    from .statements.statement import StatementBare
+from ..base import BasicSelect, BasicStatement
 
 
-class Where[T : "StatementBare"]:
+class Where[T : BasicStatement]:
     """ Where clause build helper """
     
     def __init__(self, statement : T):
@@ -136,16 +135,12 @@ class Where[T : "StatementBare"]:
 
     
     def __iter__(self):
-        from .statements.select import (
-            SelectBare,  # TODO: This circular import purgatory
-        )
-        if isinstance(self._statement, SelectBare):
+        if isinstance(self._statement, BasicSelect):
             return iter(self._statement)
         raise TypeError
     
 
     def _repr_html_(self) -> str | None:
-        meth = self._statement._repr_html_
-        if not meth:
-            return None 
-        return meth()
+        if isinstance(self._statement, BasicSelect):
+            return self._statement._repr_html_()
+        return None

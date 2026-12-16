@@ -1,65 +1,37 @@
-from collections.abc import Sequence
 from typing import Any, Self
 
-from sqlengine._core.schema import Schema
-from sqlengine._db.connection import BasicManager
-
-from ...base.statements import BasicSelect
+from ...base import BasicSelect
 from ..clause import Aggregate, Clause, Plain
 from ..column import AgrColumn, Column, _Column
-from .statement import StatementTyped
 
 
-class SelectTyped[T, *Ts](StatementTyped, BasicSelect[T, *Ts]):
+class SelectTyped[T, *Ts](BasicSelect[Clause[Any], T, *Ts]):
 
-    
-    def __init__(self, connection: BasicManager, tableschema: Schema) -> None:
-        super().__init__(connection, tableschema)
-        self._columns  : tuple[_Column[Any, Plain | Aggregate], ...] = ()
-        self._group_by : tuple[Column, ...]                          = ()
-        self._order    : list[tuple[Column | AgrColumn, bool]]       = []
-        self._limit    : tuple[int, int | None] | None               = None
-        
-        self._having_clause   : Clause[Plain | Aggregate] | None  = None
-
-    
-    @property
-    def _having(self) -> Clause[Plain | Aggregate] | None:
-        return self._having_clause
-
-    
-    def __call__(self, *columns : _Column) -> Self:
-        self._columns = columns
-        return self
-
-
-    def order_by(self, column : Column | AgrColumn, ascending : bool = True) -> Self:
-        self._order.append((column, ascending))
-        return self
-
-
-    def group_by(self, *columns : Column) -> Self:
-        self._group_by = columns
+    def where(self, clause : Clause[Plain]) -> Self:
+        """ Select only rows that match the clause """
+        self._where = clause
         return self
 
 
     def having(self, clause : Clause[Plain | Aggregate]) -> Self:
-        self._having_clause = clause
+        """ Select only groups that match the clause """
+        self._having = clause
         return self
 
 
-    def limit(self, limit : int, offset : int | None = None) -> Self:
-        self._limit = (limit, offset)
+    def __call__(self, *columns : _Column) -> Self:
+        """ Columns selector """
+        self._columns = [col.name for col in columns]
         return self
-    
 
-    def _rcols(self) -> Sequence[str]:
-        return [col.name for col in self._columns]
 
-    
-    def _rgroups(self) -> Sequence[str]:
-        return [col.name for col in self._group_by]
+    def order_by(self, column : Column | AgrColumn, ascending : bool = True) -> Self:
+        """ Order returned rows by provided column """
+        self._order.append((column.name, ascending))
+        return self
 
-    
-    def _rorder(self) -> Sequence[tuple[str, bool]]:
-        return [(col.name, is_asc) for col, is_asc in self._order]
+
+    def group_by(self, *columns : Column) -> Self:
+        """ Group by provided columns """
+        self._group_by = [col.name for col in columns]
+        return self

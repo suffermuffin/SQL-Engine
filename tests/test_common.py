@@ -7,6 +7,7 @@ import unittest
 from src.base import (
     CHINOOK_DB,
     LOG_LVL,
+    TEST_CSV,
     TEST_DB,
     TEST_DIR,
     TableTestCase,
@@ -23,7 +24,7 @@ from src.tables import (
 
 from sqlengine import exceptions, schema
 from sqlengine._db.connection import ConnectionManager
-from sqlengine.utils import shared_transaction
+from sqlengine.utils import shared_transaction, to_csv, to_dicts, to_dicts_stream
 from sqlengine.utils.connection import copy_table_to_mem
 
 
@@ -418,6 +419,69 @@ class TestTableMethods(TableTestCase):
     def test_repr_html_missing_table(self):
         table = self.coord_cls(":memory:").drop(True)
         self.assertIsNone(table._repr_html_())
+
+    def test_conversions(self):
+
+        table = self.coord_table
+
+        def validate_indicies(data : list[tuple], path : str):
+            with open(path, 'r') as f:
+                for i, line in enumerate(f.readlines()):
+                    row = tuple(line.strip().split(','))
+                    if i == 0:
+                        self.assertEqual(row, table.colnames)
+                        continue
+                    self.assertEqual(data[i-1][0], int(row[0]))
+
+
+        _half = len(COORDS_DATA)//2
+        data_1, data_2  = COORDS_DATA[_half:], COORDS_DATA[:_half]
+
+        with table.transaction(autocommit=False) as tx:
+
+            with self.subTest("Csv One Shot"):
+                table.insertmany(data_1)
+                to_csv(table, TEST_CSV)
+
+                validate_indicies(data_1, TEST_CSV)
+
+            tx.rollback()
+
+            with self.subTest("Strean Csv"):
+                table.insertmany(data_2)
+                to_csv(table, TEST_CSV, stream_batch_size=2)
+
+                validate_indicies(data_2, TEST_CSV)
+
+            tx.rollback()
+
+            with self.subTest("Dict One Shot"):
+                table.insertmany(data_1)
+                dicts = to_dicts(table)
+
+                self.assertEqual(len(dicts), len(data_1))
+
+                for dict_, data in zip(dicts, data_1):
+                    self.assertEqual(table.colnames, tuple(dict_.keys()))
+                    self.assertEqual(data, tuple(dict_.values()))
+
+            tx.rollback()
+
+            with self.subTest("Dict Stream"):
+
+                batch_size = 2
+                table.insertmany(data_2)
+
+                assert len(table) == len(data_2)
+
+                result : list[dict] = []
+
+                for batch in to_dicts_stream(table, batch_size):
+                    result.extend(batch)
+
+                for dict_, data in zip(result, data_2):
+                    self.assertEqual(table.colnames, tuple(dict_.keys()))
+                    self.assertEqual(data, tuple(dict_.values()))
 
 
 class TestTableMethodsTyped(TestTableMethods):

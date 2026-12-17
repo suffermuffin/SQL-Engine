@@ -170,15 +170,11 @@ class TestTableMethods(TableTestCase):
         table = self.coord_table
 
         table.insert(0, "a", Point(0, 0), 0.5)
-        table.insert(1, temp=1.5, COORDS=Point(1, 1)) # type: ignore[TODO]
 
         self.assertEqual(table.select.fetch.all(), [
             (0, "a",  Point(0, 0), 0.5),
-            (1, None, Point(1, 1), 1.5),
         ])
 
-        with self.assertRaises(exceptions.SqlEngineError):
-            table.insert(2, coords=Point(2, 2), temperature=1.0) # type: ignore[TODO]
 
         with self.assertRaises(sqlite3.IntegrityError):
             table.insert(0, "a", Point(0, 0), 0.5)

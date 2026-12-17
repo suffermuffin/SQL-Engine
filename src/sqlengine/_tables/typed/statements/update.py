@@ -3,7 +3,7 @@ from typing import Any, Self
 from sqlengine.exceptions import SqlEngineError
 
 from ...base import BasicUpdate
-from ..clause import Check, Clause, Compare, Plain
+from ..clause import Setter, Clause, Plain, IsNull, Equals
 
 
 class UpdateTyped(BasicUpdate[Clause[Any]]):
@@ -14,11 +14,11 @@ class UpdateTyped(BasicUpdate[Clause[Any]]):
         return self
 
 
-    def __call__(self, *setters : Compare | Check) -> Self:
+    def __call__(self, *setters : Setter) -> Self:
         """ Set values to columns, e.g. `update(table.name == "new")` """
 
         if not all(
-            isinstance(setter, (Compare, Check)) and setter.op in ("=", "IS NULL")
+            isinstance(setter, (IsNull, Equals)) and setter.op in ("=", "IS NULL")
             for setter in setters
         ):
             raise SqlEngineError(
@@ -27,7 +27,7 @@ class UpdateTyped(BasicUpdate[Clause[Any]]):
 
         for setter in setters:
             clause, args = (
-                setter.build() if isinstance(setter, Compare)
+                setter.build() if isinstance(setter, Equals)
                 else (f"{setter.col.name} = ?", (None, ))
             )
             self._set_cols.append(clause)

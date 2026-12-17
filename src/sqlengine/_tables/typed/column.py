@@ -10,7 +10,9 @@ from sqlengine._types.adapters import pytype_to_sqltype
 from sqlengine._types.shims import deprecated
 from sqlengine._types.utils import assert_str_seq
 
-from .clause import Aggregate, Check, Compare, Plain, Predicated
+from .clause import (
+    Aggregate, Check, Compare, Plain, Predicated, Equals, IsNull
+)
 
 
 class _Column[CT: SqlValue, K : Plain | Aggregate](ABC):
@@ -50,26 +52,26 @@ class _Column[CT: SqlValue, K : Plain | Aggregate](ABC):
 
 
     @overload # type: ignore[override]
-    def __eq__(self, other: None) ->  Check: ... 
+    def __eq__(self, other: None) ->  IsNull[K]: ... 
     @overload
     def __eq__[K2 : Plain | Aggregate](
         self, other: CT | _Column[CT, K2] | _Column[CT | None, K2]
-    ) -> Compare[K | K2]: ...
+    ) -> Equals[K | K2]: ...
     @overload
     def __eq__[N : SqlValue, K2 : Plain | Aggregate](
         self: _Column[N | None, K], other: _Column[N, K2]
-    ) -> Compare[K | K2]: ...
+    ) -> Equals[K | K2]: ...
     @overload
     @deprecated("Comparing a column with a value of the wrong type")
     def __eq__(self, other: object) -> object: ...
     def __eq__(self, other) -> Any:
         if other is None:
-            return Check(self, "IS NULL")
-        return Compare(self, "=", other)
+            return IsNull(self, "IS NULL")
+        return Equals(self, "=", other)
     
     
     @overload # type: ignore[override]
-    def __ne__(self, other: None) ->  Check: ... 
+    def __ne__(self, other: None) ->  Check[K]: ... 
     @overload
     def __ne__[K2 : Plain | Aggregate](
         self, other: CT | _Column[CT, K2] | _Column[CT | None, K2]

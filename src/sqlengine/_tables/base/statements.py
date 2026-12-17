@@ -55,6 +55,10 @@ class BasicSelect[W : ClauseProtocol, T, *Ts](BasicStatement[W], ABC):
         self._having   : W | None                      = None
 
 
+    def _build_having(self):
+        return self._having.build() if self._having is not None else ("", ())
+
+
     def limit(self, limit : int, offset : int | None = None) -> Self:
         """ Limit number of returned rows """
         self._limit = (limit, offset)
@@ -69,7 +73,7 @@ class BasicSelect[W : ClauseProtocol, T, *Ts](BasicStatement[W], ABC):
             .set_cols(self._columns)\
             .set_where(self._build_where())\
             .set_group(self._group_by)\
-            .set_having(self._having.build() if self._having is not None else None)\
+            .set_having(self._build_having())\
             .set_order(self._order)\
             .set_limit(self._limit)
 

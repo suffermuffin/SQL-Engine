@@ -1,5 +1,6 @@
 import logging
 from typing import Any
+from collections.abc import Sequence
 
 from sqlengine._sql import gen as sql
 from sqlengine._types import SqlValue
@@ -85,6 +86,36 @@ class SqlTableMixinBare[T : SqlValue, *Ts](BasicMixin[T, *Ts], abstract=True):
 
         return self.select(*columns)
 
+
+    def insert(
+        self,
+        *args : *tuple[T, *Ts],
+        on_conflict : sql.OnConflict = "error",
+        target : Sequence[str] | None = None,
+        update : Sequence[str] | None = None,
+    ) -> None:
+
+        query = self._insert_query(
+            on_conflict, target, update
+        )
+
+        self.connection.execute(query, *args)
+
+
+    def insertmany(
+        self,
+        rows : Sequence[tuple[T, *Ts]],
+        on_conflict : sql.OnConflict = "error",
+        target : Sequence[str] | None = None,
+        update : Sequence[str] | None = None,
+    ) -> None:
+
+        query = self._insert_query(
+            on_conflict, target, update
+        )
+
+        self.connection.executemany(query, rows)
+    
 
     @property
     def update(self) -> UpdateBare:

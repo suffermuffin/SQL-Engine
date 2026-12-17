@@ -48,9 +48,9 @@ class Clause[K: Plain | Aggregate](ABC):
         return self.get_clause(), self.get_args()
 
 
-class ClauseNot(Clause):
+class ClauseNot[K: Plain | Aggregate](Clause[K]):
 
-    def __init__(self, original : Clause) -> None:
+    def __init__(self, original : Clause[K]) -> None:
         self.original = original
 
     def _get_args(self) -> tuple[SqlValue, ...]:
@@ -59,7 +59,7 @@ class ClauseNot(Clause):
     def _get_clause(self) -> str:
         return f"NOT {self.original._get_clause()}"
 
-    def __invert__(self) -> Clause:
+    def __invert__(self) -> Clause[K]:
         return self.original
     
 
@@ -125,3 +125,14 @@ class MultiClause[K: Plain | Aggregate](Clause[K]):
 
     def _get_args(self):
         return (*self.first.get_args(), *self.second.get_args())
+
+
+class Equals[K: Plain | Aggregate](Compare[K]):
+    """ col = value; valid in WHERE, and as a setter in UPDATE / INSERT """
+
+
+class IsNull[K: Plain | Aggregate](Check[K]):
+    """ col IS NULL; as a setter it means col = NULL """
+
+
+type Setter = Equals[Plain] | IsNull[Plain]

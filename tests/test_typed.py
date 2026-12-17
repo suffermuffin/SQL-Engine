@@ -61,7 +61,7 @@ class TestTypedDeclaration(unittest.TestCase):
             name_ = Column(str, name="username")
 
         table = Renamed(":memory:")
-        table.insert(1, username="a")
+        table.insert(1, "a")
 
         self.assertEqual(table.colnames, ("idx", "username"))
         self.assertEqual(table.select(Renamed.name_).where(Renamed.name_ == "a").fetch.all(), [("a",)])

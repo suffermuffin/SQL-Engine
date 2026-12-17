@@ -174,34 +174,30 @@ class BasicMixin[T, *Ts](ABC):
         return exists is not None
 
 
-    def _insert_columns(self, *args, **kwargs) -> list[str]:
-        columns = list(self.colnames[:len(args)])
-        columns.extend(sql.resolve_columns(kwargs.keys(), self.colnames))
-        return columns
+    def _insert_query(
+            self,
+            on_conflict: sql.OnConflict = "error",
+            target: Sequence[str] | None = None,
+            update: Sequence[str] | None = None,
+        ) -> str:
+        
+        return sql.insert(
+            self.tablename, self.colnames,
+            on_conflict=on_conflict,
+            target=target or self.primary,
+            update=update or [c for c in self.colnames if c not in (target or self.primary)],
+        )
+        
+
+    @abstractmethod
+    def insert(self, *args : Any, **conflict : Any) -> None: ...
 
 
-    def insert(self, *args : *tuple[T, *Ts], **kwargs) -> None:
-        """ 
-        Insert single row
-
-        Args:
-            *args (SqlValue): Arguments in order of declared __colnames__
-            **kwargs (SqlValue): Column to value mapping
-
-        Example:
-            ```python
-            table = MyTable("mydb.db")
-            table.colnames # -> ["ID", "Name", "Age"]
-            table.insert(0, "Daniel", 27)
-            table.insert(ID=1, name="Boris", age=26)
-            ```
-        """
-        columns = self._insert_columns(*args, **kwargs)
-        query = sql.insert(self.tablename, columns)
-        self._connection_manager.execute(query, *args, *kwargs.values())
+    @abstractmethod
+    def insertmany(self, *args : Any, **conflict : Any) -> None: ...
 
     
-    def upsert(self, *args : *tuple[T, *Ts], **kwargs) -> None:
+    def upsert(self, *args : *tuple[T, *Ts]) -> None:
         """ 
         Upsert (update or insert) single row, resolving conflicts
         via the declared `primary` key
@@ -221,21 +217,8 @@ class BasicMixin[T, *Ts](ABC):
         if len(self.primary) < 1:
             raise SqlEngineError("Can't upsert on tables with no `primary` key, use `update`")
 
-        columns = self._insert_columns(*args, **kwargs)
-        query = sql.upsert(self.tablename, columns, self.primary)
-        self._connection_manager.execute(query, *args, *kwargs.values())
-
-    
-    def insertmany(self, rows: Sequence[tuple[T, *Ts]]) -> None:
-        """
-        Bulk insert multiple rows
-        
-        Args:
-            rows (list[SqlRow]): List of tuples, each tuple contains 
-                values for one row in the order of __columns__
-        """
-        query = sql.insert(self.tablename, self.colnames)
-        return self._connection_manager.executemany(query, rows)
+        query = self._insert_query(on_conflict="update", target=self.primary)
+        self.connection.execute(query, *args)
 
 
     def get(self, *key : SqlValue) -> tuple[T, *Ts] | None:

@@ -1,7 +1,12 @@
 from collections.abc import Iterable, Sequence
+from typing import Literal
 
 from sqlengine._types.utils import assert_str_seq
 from sqlengine.exceptions import SqlEngineError
+
+
+type OnConflict = Literal["error", "ignore", "update"]
+
 
 
 def quote(name : str) -> str:
@@ -73,20 +78,6 @@ def values_placeholder(n_values : int) -> str:
     return format_list(['?']*n_values)
 
 
-def _insert(tablename : str, columns : Sequence[str], values : str) -> str:
-    """ Creates insert query """
-    assert_str_seq(columns)
-    return f"INSERT INTO {tablename} {format_list(columns)} VALUES {values};"
-
-
-def insert(tablename : str, columns : Sequence[str]) -> str:
-    """ Creates insert query for 1 row """
-    assert_str_seq(columns)
-    n_values = len(columns)
-    placeholder = values_placeholder(n_values)
-    return _insert(tablename, columns, placeholder)
-
-
 def delete_rows(tablename : str, where_clause : str) -> str:
     return f"DELETE FROM {tablename} WHERE {where_clause};"
 
@@ -107,30 +98,40 @@ def table_exists(tablename : str = "?"):
     return query
 
 
-def upsert(tablename : str, columns : Sequence[str], conflict_key : Sequence[str]) -> str:
+def insert(
+        tablename: str,
+        columns: Sequence[str],
+        *,
+        on_conflict: OnConflict = "error",
+        target: Sequence[str] = (),
+        update: Sequence[str] | None = None,
+    ) -> str:
     """
-    Creates query to upsert (update or insert) row based on `primary_key`
+    Creates a query to insert one row, optionally resolving conflicts
 
     Args:
-        tablename (str): name of the table in db
-        columns (Sequence[str]): Sequence of table columns
-        conflict_key (Sequence[str]): sequence of keys to catch conflict on
+        tablename: name of the table
+        columns: columns receiving values, in placeholder order
+        on_conflict: "error" (plain insert), "ignore" (DO NOTHING) or "update" (DO UPDATE)
+        target: columns of the conflicting key; usually the primary key
+        update: columns to overwrite on conflict; defaults to every inserted column outside `target`
     """
-    assert_str_seq(columns, conflict_key)
+    assert_str_seq(columns, target)
 
-    placeholder  = values_placeholder(len(columns))
-    non_primary  = set(columns) - set(conflict_key)
-    updated_list = [f"{col}=excluded.{col}" for col in non_primary]
-    
-    columns_str = format_list(columns)
-    updated_str = format_list(updated_list, False)
-    primary_str = format_list(conflict_key)
+    query = f"INSERT INTO {tablename} {format_list(columns)} VALUES {values_placeholder(len(columns))}"
+    if on_conflict == "error":
+        return query
 
-    # Nothing to update if only primary keys are provided
-    action = f"DO UPDATE SET {updated_str}" if updated_list else "DO NOTHING"
+    conflict = f"ON CONFLICT {format_list(target)}" if target else "ON CONFLICT"
 
-    query = (
-        f"INSERT INTO {tablename} {columns_str} VALUES {placeholder} "
-        f"ON CONFLICT {primary_str} {action};"
-    )
-    return query
+    if update is None:
+        update = [c for c in columns if c not in target]
+
+    if on_conflict == "ignore" or not update:
+        return f"{query} {conflict} DO NOTHING"
+
+    if missing := [c for c in update if c not in columns]:
+        raise ValueError(f"Can't update {missing} on conflict: no values were given for them")
+
+    sets = format_list([f"{c} = excluded.{c}" for c in update], brackets=False)
+    return f"{query} {conflict} DO UPDATE SET {sets}"

@@ -144,36 +144,6 @@ class TestBareDeclaration(TableTestCase):
         )
 
 
-    def test_kwargs_insert(self):
-
-        class Homies(SqlTableMixinBare):
-
-            ID  : Primary[int]
-            Name: str | None
-            Age : int | None
-
-        table = Homies(":memory:")
-
-        with table.transaction():
-            table.spawn()
-
-            iidx, iage, iname = (0, 20, "John")
-            table.insert(ID=iidx, Age=iage, Name=iname) # type: ignore[TODO]
-            self.assertEqual(table.get(iidx), (iidx, iname, iage))
-
-            uidx, uage = (1, 14)
-            table.upsert(ID=uidx, age=uage) # type: ignore[TODO]
-            self.assertEqual(table.get(uidx), (uidx, None, uage))
-
-            uidx, uage = (1, 20)
-            table.upsert(uidx, age=uage)
-            self.assertEqual(table.get(uidx), (uidx, None, uage))
-
-            uname = "Boris"
-            table.upsert(uidx, name=uname)
-            self.assertEqual(table.get(uidx), (uidx, uname, uage))
-
-
     def test_upsert_only_primary(self):
 
         class OnlyPrimary(SqlTableMixinBare):

@@ -28,7 +28,7 @@ class UpdateTyped(BasicUpdate[Clause[Any]]):
         for setter in setters:
             clause, args = (
                 setter.build() if isinstance(setter, Equals)
-                else (f"{setter.col.name} = ?", (None, ))
+                else (f"{setter.col._sql} = ?", (None, ))
             )
             self._set_cols.append(clause)
             self._set_args.extend(args)

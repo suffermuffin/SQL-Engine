@@ -768,7 +768,7 @@ class TestSchema(unittest.TestCase):
 
     def test_schema(self):
 
-        chinook_tables = schema.table_from_database(CHINOOK_DB)
+        chinook_tables = schema.tables_from_database(CHINOOK_DB)
         schemas        = schema.get_database_schemas(CHINOOK_DB)
         names          = schema.get_database_tablenames(CHINOOK_DB)
 
@@ -780,7 +780,7 @@ class TestSchema(unittest.TestCase):
 
 
     def test_big_operations(self):
-        source = max(schema.table_from_database(CHINOOK_DB), key=len)
+        source = max(schema.tables_from_database(CHINOOK_DB), key=len)
         copy = schema.table_from_schema(":memory:", source.schema)
 
         logger = logging.getLogger("sqlengine")

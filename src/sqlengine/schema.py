@@ -84,11 +84,11 @@ def table_from_schema(database : str, schema : Schema, **kwargs) -> SqlTableMixi
 
 
 @overload
-def table_from_database(database : str, tablename : str, **kwargs) -> SqlTableMixinBare: ...
+def tables_from_database(database : str, tablename : str, **kwargs) -> SqlTableMixinBare: ...
 @overload
-def table_from_database(database : str, tablename : None = None, **kwargs) -> list[SqlTableMixinBare]: ...
+def tables_from_database(database : str, tablename : None = None, **kwargs) -> list[SqlTableMixinBare]: ...
 
-def table_from_database(database : str, tablename : str | None = None, **kwargs) -> list[SqlTableMixinBare] | SqlTableMixinBare:
+def tables_from_database(database : str, tablename : str | None = None, **kwargs) -> list[SqlTableMixinBare] | SqlTableMixinBare:
     """ Dynamically builds table class(es) from provided database """
     
     schemas = get_database_schemas(database)

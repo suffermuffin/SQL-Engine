@@ -58,13 +58,14 @@ class SqlTableMixinBare[T : SqlValue, *Ts](BasicMixin[T, *Ts], abstract=True):
     
     def __getitem__(self, key : str | tuple[str, ...]) -> SelectBare[Any, *tuple[Any, ...]]:
         """
-        Select columns by their names. Unlike `select`, accepts only names of
-        the declared columns and not any SQL expression
+        Select columns by their names, same as `select`: accepts column names,
+        `*` and aggregates like `COUNT(*)` or `SUM(Salary)`
 
         Example:
 
         ```python
         table["Name", "Salary"].where.gt("Salary", 100).then.fetch.all()
+        table["COUNT(*)"].fetch.scalar()
         ```
         """
         names = key if isinstance(key, tuple) else (key, )
@@ -80,11 +81,9 @@ class SqlTableMixinBare[T : SqlValue, *Ts](BasicMixin[T, *Ts], abstract=True):
                 )
 
         try:
-            columns = sql.resolve_columns(names, self.colnames)
+            return self.select(*names)
         except SqlEngineError as e:
             raise TableIndexError(str(e)) from e
-
-        return self.select(*columns)
 
 
     def insert(

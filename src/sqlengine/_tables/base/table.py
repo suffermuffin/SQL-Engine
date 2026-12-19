@@ -203,19 +203,21 @@ class BasicMixin[T, *Ts](ABC):
         via the declared `primary` key
         
         Args:
-            **args (SqlValue): Arguments in order of declared __columns__
-            **kwargs (SqlValue): Column to value mapping
+            **args (SqlValue): Arguments in order of declared __colnames__
 
         Example:
             ```python
             table = MyTable("mydb.db")
             table.columns # -> ["ID", "Name", "Age"]
             table.upsert(0, "Daniel", 27)
-            table.upsert(ID=0, age=28)
+            table.upsert(0, "Daniel", 28)
             ```
         """
         if len(self.primary) < 1:
-            raise SqlEngineError("Can't upsert on tables with no `primary` key, use `update`")
+            raise SqlEngineError(
+                "Can't upsert on tables with no `primary` key, use `insert`"
+                "with `on_conflict='update'` and specified `target` and `update`"
+            )
 
         query = self._insert_query(on_conflict="update", target=self.primary)
         self.connection.execute(query, *args)
@@ -245,7 +247,7 @@ class BasicMixin[T, *Ts](ABC):
                 f"Expected values for primary key {self.primary}, got {len(key)} value(s)"
             )
 
-        where = " AND ".join(f"{col} = ?" for col in self.primary)
+        where = " AND ".join(f"{sql.quote(col)} = ?" for col in self.primary)
         query = f"SELECT * FROM {sql.quote(self.tablename)} WHERE {where}"
         return Fetch[T, *Ts](query, *key, connection_manager=self.connection).first()
 
@@ -336,7 +338,7 @@ class BasicMixin[T, *Ts](ABC):
     def __len__(self) -> int: 
         
         count = self.query(
-            f"SELECT COUNT(*) FROM {self.tablename}",
+            f"SELECT COUNT(*) FROM {sql.quote(self.tablename)}",
             returns=tuple[int]
         ).scalar(0)
 
@@ -422,6 +424,12 @@ class BasicMixin[T, *Ts](ABC):
 
 
     @property
+    def tablename(self) -> str:
+        """ Name of the table """
+        return self.__tablename__
+
+    
+    @property
     def colnames(self) -> tuple[str, ...]:
         """ List of table column names """
         return self.__colnames__
@@ -438,12 +446,6 @@ class BasicMixin[T, *Ts](ABC):
         """ List of table column primary keys """
         return self.__primary__
 
-    
-    @property
-    def tablename(self) -> str:
-        """ Name of the table """
-        return self.__tablename__
-    
     
     @property
     def shape(self) -> tuple[int, int]:

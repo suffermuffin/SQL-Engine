@@ -153,18 +153,18 @@ class TestTypedClauses(UsersTestCase):
     def test_operators(self):
         U = Users
         cases = [
-            (U.ID == 2,                 "ID = ?",              (2,),    [2      ]),
-            (U.ID != 2,                 "ID != ?",             (2,),    [1, 3, 4]),
-            (U.ID > 2,                  "ID > ?",              (2,),    [3, 4   ]),
-            (U.ID >= 2,                 "ID >= ?",             (2,),    [2, 3, 4]),
-            (U.ID < 2,                  "ID < ?",              (2,),    [1      ]),
-            (U.ID <= 2,                 "ID <= ?",             (2,),    [1, 2   ]),
-            (U.boss == None,            "boss IS NULL",        (),      [1      ]),
-            (U.boss != None,            "boss IS NOT NULL",    (),      [2, 3, 4]),
-            (U.name.like("B%"),         "name LIKE ?",         ("B%",), [2, 3   ]),
-            (U.ID.in_([1, 4]),          "ID IN (?, ?)",        (1, 4),  [1, 4   ]),
-            (U.ID.in_([]),              "ID IN ()",            (),      [       ]),
-            (U.ID.between(2, 3),        "ID BETWEEN ? AND ?",  (2, 3),  [2, 3   ]),
+            (U.ID == 2,                 '"ID" = ?',              (2,),    [2      ]),
+            (U.ID != 2,                 '"ID" != ?',             (2,),    [1, 3, 4]),
+            (U.ID > 2,                  '"ID" > ?',              (2,),    [3, 4   ]),
+            (U.ID >= 2,                 '"ID" >= ?',             (2,),    [2, 3, 4]),
+            (U.ID < 2,                  '"ID" < ?',              (2,),    [1      ]),
+            (U.ID <= 2,                 '"ID" <= ?',             (2,),    [1, 2   ]),
+            (U.boss == None,            '"boss" IS NULL',        (),      [1      ]),
+            (U.boss != None,            '"boss" IS NOT NULL',    (),      [2, 3, 4]),
+            (U.name.like("B%"),         '"name" LIKE ?',         ("B%",), [2, 3   ]),
+            (U.ID.in_([1, 4]),          '"ID" IN (?, ?)',        (1, 4),  [1, 4   ]),
+            (U.ID.in_([]),              '"ID" IN ()',            (),      [       ]),
+            (U.ID.between(2, 3),        '"ID" BETWEEN ? AND ?',  (2, 3),  [2, 3   ]),
         ]
 
         for clause, query, args, ids in cases:
@@ -177,13 +177,13 @@ class TestTypedClauses(UsersTestCase):
         U = Users
         self.table.insert(5, "d", 5)
 
-        self.assertEqual((U.ID == U.boss).build(), ("ID = boss", ())) 
+        self.assertEqual((U.ID == U.boss).build(), ('"ID" = "boss"', ()))
         self.assertEqual(self.ids(U.ID == U.boss), [5])
         self.assertEqual(self.ids(U.ID > U.boss), [2, 3, 4])
 
         # columns and values mixed
         clause = U.ID.in_([1, U.boss])
-        self.assertEqual(clause.build(), ("ID IN (?, boss)", (1,)))
+        self.assertEqual(clause.build(), ('"ID" IN (?, "boss")', (1,)))
         self.assertEqual(self.ids(clause), [1, 5])
 
 
@@ -191,13 +191,13 @@ class TestTypedClauses(UsersTestCase):
         U = Users
         either = (U.ID == 1) | (U.name == "b")
 
-        self.assertEqual(either.build(), ("(ID = ? OR name = ?)", (1, "b")))
+        self.assertEqual(either.build(), ('("ID" = ? OR "name" = ?)', (1, "b")))
         self.assertEqual(self.ids(either), [1, 2, 3])
 
         # grouping and order of the arguments are kept
         clause = either & (U.ID.between(2, 9) & (U.boss != None))
         self.assertEqual(clause.build(), (
-            "((ID = ? OR name = ?) AND (ID BETWEEN ? AND ? AND boss IS NOT NULL))",
+            '(("ID" = ? OR "name" = ?) AND ("ID" BETWEEN ? AND ? AND "boss" IS NOT NULL))',
             (1, "b", 2, 9)
         ))
         self.assertEqual(self.ids(clause), [2, 3])
@@ -207,7 +207,7 @@ class TestTypedClauses(UsersTestCase):
         U = Users
         clause = (U.ID == 1) | (U.name == "b")
 
-        self.assertEqual((~clause).build(), ("NOT (ID = ? OR name = ?)", (1, "b")))
+        self.assertEqual((~clause).build(), ('NOT ("ID" = ? OR "name" = ?)', (1, "b")))
         self.assertEqual(self.ids(~clause), [4])
         self.assertEqual(self.ids(~~clause), self.ids(clause))
         self.assertEqual(self.ids(~(U.ID == 1) & (U.ID < 4)), [2, 3])
@@ -282,6 +282,24 @@ class TestTypedSelect(UsersTestCase):
         self.assertEqual(row, (0, None, None))
 
 
+    def test_total(self):
+        U, table = Users, self.table
+
+        # same as SUM, but always a float; NULLs are skipped
+        total, total_boss = table.select(U.ID.total(), U.boss.total()).fetch.one()
+        self.assertEqual((total, total_boss), (10.0, 4.0))
+        self.assertIsInstance(total, float)
+
+        # 0.0 instead of NULL: no matching rows, only NULLs, empty table
+        row = table.select(U.ID.total(), U.ID.sum()).where(U.ID > 100).fetch.one()
+        self.assertEqual(row, (0.0, None))
+        self.assertEqual(table.select(U.boss.total()).where(U.boss == None).fetch.scalar(), 0.0)
+
+        empty = Users(":memory:")
+        self.addCleanup(empty.connection.close)
+        self.assertEqual(empty.select(U.ID.total(), U.ID.sum()).fetch.one(), (0.0, None))
+
+
     def test_group_by_having(self):
         U = self.Users
         rows = self.table.select(U.name, U.ID.count())\
@@ -304,8 +322,8 @@ class TestTypedSelect(UsersTestCase):
 
         query, args = select.build()
         self.assertEqual(query, (
-            'SELECT boss, COUNT(ID) FROM "Users" WHERE ID > ? GROUP BY boss '
-            "HAVING COUNT(ID) < ? ORDER BY COUNT(ID) ASC LIMIT ? OFFSET ?"
+            'SELECT "boss", COUNT("ID") FROM "Users" WHERE "ID" > ? GROUP BY "boss" '
+            'HAVING COUNT("ID") < ? ORDER BY COUNT("ID") ASC LIMIT ? OFFSET ?'
         ))
         self.assertEqual(args, (1, 5, 3, 1))
         self.assertEqual(select.fetch.all(), [(1, 2)])
@@ -365,7 +383,7 @@ class TestTypedMutations(UsersTestCase):
 
         update = table.update(U.name == "x")(U.boss == None).where(U.ID == 4)
         self.assertEqual(update.build(), (
-            "UPDATE Users SET name = ?, boss = ? WHERE ID = ?;", ("x", None, 4)
+            'UPDATE "Users" SET "name" = ?, "boss" = ? WHERE "ID" = ?;', ("x", None, 4)
         ))
 
         update.execute()
@@ -390,7 +408,7 @@ class TestTypedMutations(UsersTestCase):
         U, table = Users, self.table
 
         delete = table.delete.where(U.ID == 1)
-        self.assertEqual(delete.build(), ("DELETE FROM Users WHERE ID = ?;", (1,)))
+        self.assertEqual(delete.build(), ('DELETE FROM "Users" WHERE "ID" = ?;', (1,)))
 
         # dropped clause must not turn into deletion of the whole table
         delete.reset()
@@ -437,7 +455,7 @@ class TestTypedConversions(UsersTestCase):
         )
         self.assertEqual(
             table.select(U.name, U.ID.count()).group_by(U.name).having(U.ID.count() > 1).to_dicts(),
-            [{"name": "b", "COUNT(ID)": 2}]
+            [{"name": "b", 'COUNT("ID")': 2}]
         )
         self.assertEqual(
             list(table.select(U.ID).limit(3).to_dicts(stream_batch_size=2)),

@@ -86,34 +86,25 @@ class BasicSelect[W : ClauseProtocol, T, *Ts](BasicStatement[W], ABC):
         return Fetch[T, *Ts](query, *args, connection_manager=self._connection)
 
 
-    def _resolve_columns(self) -> list[str]:
-        """ Names of the returned columns """
-        return (
-            list(self._tableschema["columns"])
-            if len(self._columns) == 0 or "*" in self._columns
-            else self._columns
-        )
-
-
     def to_csv(self, filename : str | Path, stream_batch_size : int | None = None) -> None:
         """
-        Write selected rows to a csv file
+        Write selected rows to a csv file. Header is named as SQLite reports the columns
 
         Args:
             filename (str | Path): Path to write to
-            stream_batch_size (int | None): If not None or 0, will stream all rows to csv in batches of provided size
+            stream_batch_size (int | None): If not None, will stream all rows to csv in batches
+                of provided size; must be at least 1
         """
-        fetch = self.fetch
+        if stream_batch_size is not None and stream_batch_size < 1:
+            raise ValueError(f"`stream_batch_size` must be at least 1, got {stream_batch_size}")
+
+        columns, batches = self.fetch._described(stream_batch_size)
 
         with open(filename, 'w', newline='') as file:
             writer = csv.writer(file)
-            writer.writerow(self._resolve_columns())
+            writer.writerow(columns)
 
-            if not stream_batch_size:
-                writer.writerows(fetch.all())
-                return
-
-            for rows in fetch.itermany(stream_batch_size):
+            for rows in batches:
                 writer.writerows(rows)
 
 
@@ -125,11 +116,11 @@ class BasicSelect[W : ClauseProtocol, T, *Ts](BasicStatement[W], ABC):
             self, stream_batch_size : int | None = None
         ) -> list[dict[str, SqlValue]] | Iterator[list[dict[str, SqlValue]]]:
         """
-        Convert selected rows to pandas friendly format
+        Convert selected rows to pandas friendly format. Keys are named as SQLite reports the columns
 
         Args:
             stream_batch_size (int | None): If not None, rows are not loaded all at once,
-                but returned as an iterator over batches of provided size
+                but returned as an iterator over batches of provided size; must be at least 1
 
         Returns:
             out (list[dict[str, SqlValue]] | Iterator[list[dict[str, SqlValue]]]):
@@ -146,15 +137,18 @@ class BasicSelect[W : ClauseProtocol, T, *Ts](BasicStatement[W], ABC):
                 process_batch(batch)
             ```
         """
-        columns = self._resolve_columns()
+        if stream_batch_size is not None and stream_batch_size < 1:
+            raise ValueError(f"`stream_batch_size` must be at least 1, got {stream_batch_size}")
+
+        columns, batches = self.fetch._described(stream_batch_size)
 
         def convert(rows : Sequence[tuple[Any, ...]]) -> list[dict[str, SqlValue]]:
             return [dict(zip(columns, row)) for row in rows]
 
         if stream_batch_size is None:
-            return convert(self.fetch.all())
+            return convert(next(batches))
 
-        return map(convert, self.fetch.itermany(stream_batch_size))
+        return map(convert, batches)
 
 
     def _repr_html_(self):

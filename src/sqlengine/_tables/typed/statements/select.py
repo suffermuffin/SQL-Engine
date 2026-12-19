@@ -21,17 +21,17 @@ class SelectTyped[T, *Ts](BasicSelect[Clause[Any], T, *Ts]):
 
     def __call__(self, *columns : _Column) -> Self:
         """ Columns selector """
-        self._columns = [col.name for col in columns]
+        self._columns = [col._sql for col in columns]
         return self
 
 
     def order_by(self, column : Column | AgrColumn, ascending : bool = True) -> Self:
         """ Order returned rows by provided column """
-        self._order.append((column.name, ascending))
+        self._order.append((column._sql, ascending))
         return self
 
 
     def group_by(self, *columns : Column) -> Self:
         """ Group by provided columns """
-        self._group_by = [col.name for col in columns]
+        self._group_by = [col._sql for col in columns]
         return self

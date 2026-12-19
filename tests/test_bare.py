@@ -1,4 +1,7 @@
 """ Bare tables: declaration, string based statements and clauses """
+import sqlite3
+from collections import Counter
+
 from src.base import CHINOOK_DB, TEST_CSV, TEST_DB, TableTestCase, ensure_chinook, main
 from src.tables import COORDS_DATA, EMPLOYEES_DATA, coord_schema
 
@@ -174,10 +177,15 @@ class TestBareStatements(TableTestCase):
         # names are case-insensitive, same as in SQLite
         self.assertEqual(table["NAME"].build(), table.select("name").build())
 
+        # `*` and aggregates are accepted, same as in `select`
+        self.assertEqual(table["*"].fetch.all(), table.select("*").fetch.all())
+        self.assertEqual(table["COUNT(*)"].fetch.scalar(), len(COORDS_DATA))
+        self.assertEqual(table["ID", "MAX(temp)"].build(), table.select("ID", "MAX(temp)").build())
+
 
     def test_getitem_errors(self):
-        # only declared columns are accepted, so values can't get into the query
-        for key in ("nme", ("ID", "nme"), "COUNT(*)", "*", "ID FROM Coordinates; --", 1, (), ("ID", 1), slice(1, 2)):
+        # unknown columns and arbitrary SQL are rejected, so values can't get into the query
+        for key in ("nme", ("ID", "nme"), "ID FROM Coordinates; --", 1, (), ("ID", 1), slice(1, 2)):
             with self.subTest(key=key), self.assertRaises(exceptions.TableIndexError):
                 self.coord_table[key] # type: ignore[test]
 
@@ -236,7 +244,7 @@ class TestBareStatements(TableTestCase):
 
 
     def test_select_statements(self):
-        table = schema.table_from_database(CHINOOK_DB, "Customer")
+        table = schema.tables_from_database(CHINOOK_DB, "Customer")
 
         limit = 15
 
@@ -267,7 +275,7 @@ class TestBareStatements(TableTestCase):
 
 
     def test_update_statement(self):
-        _table  = schema.table_from_database(CHINOOK_DB, "Customer")
+        _table  = schema.tables_from_database(CHINOOK_DB, "Customer")
         _schema = _table.schema
 
         table = schema.table_from_schema(":memory:", _schema)
@@ -301,21 +309,21 @@ class TestBareStatements(TableTestCase):
         # eq
         where = table.select.where.eq("ID", 3)
         query, args = where.build()
-        self.assertEqual(query, "ID = ?")
+        self.assertEqual(query, '"ID" = ?')
         self.assertEqual(args, (3,))
 
         # neq, gt, lt, gte, lte
         where = table.select.where.neq("temp", 2.2).gt("ID", 1).lt("temp", 5.0)
         query, args = where.build()
-        self.assertIn("temp != ?", query)
-        self.assertIn("ID > ?", query)
-        self.assertIn("temp < ?", query)
+        self.assertIn('"temp" != ?', query)
+        self.assertIn('"ID" > ?', query)
+        self.assertIn('"temp" < ?', query)
         self.assertEqual(args, (2.2, 1, 5.0))
 
         # like
         where = table.select.where.like("name", "loc%")
         query, args = where.build()
-        self.assertEqual(query, "name LIKE ?")
+        self.assertEqual(query, '"name" LIKE ?')
         self.assertEqual(args, ("loc%",))
 
 
@@ -326,16 +334,16 @@ class TestBareStatements(TableTestCase):
         # IN
         where = table.select.where.in_("ID", [1, 3, 5])
         query, args = where.build()
-        self.assertEqual(query, "ID IN (?, ?, ?)")
+        self.assertEqual(query, '"ID" IN (?, ?, ?)')
         self.assertEqual(args, (1, 3, 5))
 
         # BETWEEN
         where = table.select.where.between("temp", 2.0, 6.0)
         query, args = where.build()
-        self.assertEqual(query, "temp BETWEEN ? AND ?")
+        self.assertEqual(query, '"temp" BETWEEN ? AND ?')
         self.assertEqual(args, (2.0, 6.0))
 
-        with self.assertRaises(ValueError):
+        with self.assertRaises(TypeError):
             table.select.where.in_("ID", "1,2,3")
 
 
@@ -346,13 +354,13 @@ class TestBareStatements(TableTestCase):
         # IS NULL
         where = table.select.where.is_null("position")
         query, args = where.build()
-        self.assertEqual(query, "position IS NULL")
+        self.assertEqual(query, '"position" IS NULL')
         self.assertEqual(args, ())
 
         # Inverted (NOT)
         where = table.select.where.eq("salary", 100.0).inverted()
         query, args = where.build()
-        self.assertEqual(query, "NOT (salary = ?)")
+        self.assertEqual(query, 'NOT ("salary" = ?)')
         self.assertEqual(args, (100.0,))
 
 
@@ -363,7 +371,7 @@ class TestBareStatements(TableTestCase):
         where = table.select.where.eq("salary", 100.0).eq("position", "pos0").join("OR")
         query, args = where.build()
 
-        self.assertEqual(query, "(salary = ? OR position = ?)")
+        self.assertEqual(query, '("salary" = ? OR "position" = ?)')
         self.assertEqual(args, (100.0, "pos0"))
 
 
@@ -379,7 +387,7 @@ class TestBareStatements(TableTestCase):
     def test_where_reset(self):
         table = self.coord_table
         w = table.select.where
-        w.eq("a", 1).gt("b", 2)
+        w.eq("ID", 1).gt("temp", 2)
         w.reset()
         query, args = w.build()
         self.assertEqual(query, "")
@@ -427,6 +435,31 @@ class TestBareStatements(TableTestCase):
         self.assertAlmostEqual(avg, expected_sum / len(EMPLOYEES_DATA))
         self.assertEqual(min_, 100.0)
         self.assertEqual(max_, 144.4)
+
+
+    def test_where_having_resolve_names(self):
+        table = self.empl_table
+        table.insertmany(EMPLOYEES_DATA)
+
+        # aggregate in `having` filters the groups, it must not be compared as the text 'COUNT(*)'
+        counts   = Counter(row[4] for row in EMPLOYEES_DATA)
+        expected = {(pos, n) for pos, n in counts.items() if n > 1}
+        rows = table.select("position", "count(*)").group_by("position").having.gt("COUNT(*)", 1).then.fetch.all()
+        self.assertEqual(set(rows), expected)
+
+        # names are checked: a typo must raise instead of matching nothing
+        for build in (
+            lambda: table.select.where.eq("salry", 100.0),
+            lambda: table.select.having.gt("SUM(salry)", 1),
+            lambda: table.select("ID FROM Employees; --"),
+            lambda: table.update.set("salry", 1.0),
+        ):
+            with self.subTest(build=build), self.assertRaises(exceptions.SqlEngineError):
+                build()
+
+        # misplaced aggregates are left for SQLite to reject
+        with self.assertRaises(sqlite3.OperationalError):
+            table.select.where.gt("COUNT(*)", 1).then.fetch.all()
 
 
     def test_select_reset(self):
@@ -500,7 +533,7 @@ class TestBareStatements(TableTestCase):
         update = table.update("temp", 1.0).where.eq("ID", 1).then
         update.reset()
         update("name", "new").where.eq("ID", 2)
-        self.assertEqual(update.build(), ("UPDATE Coordinates SET name = ? WHERE ID = ?;", ("new", 2)))
+        self.assertEqual(update.build(), ('UPDATE "Coordinates" SET "name" = ? WHERE "ID" = ?;', ("new", 2)))
 
         # dropped clause must not turn into deletion of the whole table
         delete = table.delete.where.eq("ID", 1).then

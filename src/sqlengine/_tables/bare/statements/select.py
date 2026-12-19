@@ -1,5 +1,6 @@
 from typing import Any, Self
 
+from sqlengine._sql import gen as sql
 from ...base import BasicSelect
 from ..clause import Where
 
@@ -23,18 +24,20 @@ class SelectBare[T, *Ts](BasicSelect[Where[Any], T, *Ts]):
 
 
     def __call__(self, *columns : str) -> "SelectBare":
-        """ Columns selector """
-        self._columns.extend(columns)
+        """ Columns selector: column names, `*` or aggregates like `COUNT(*)`, `SUM(salary)` """
+        known = self._tableschema["columns"]
+        self._columns.extend(sql.resolve_expression(c, known) for c in columns)
         return self
 
 
     def order_by(self, column : str, ascending : bool = True) -> Self:
-        """ Order returned rows by provided column """
-        self._order.append((column, ascending))
+        """ Order returned rows by provided column or aggregate """
+        self._order.append((sql.resolve_expression(column, self._tableschema["columns"]), ascending))
         return self
 
 
     def group_by(self, *columns : str) -> Self:
         """ Group by provided columns """
-        self._group_by.extend(columns)
+        known = self._tableschema["columns"]
+        self._group_by.extend(sql.resolve_expression(c, known) for c in columns)
         return self

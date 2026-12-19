@@ -1,5 +1,6 @@
 from typing import Any, Self
 
+from sqlengine._sql import gen as sql
 from sqlengine._types import SqlValue
 
 from ...base import BasicUpdate
@@ -23,6 +24,7 @@ class UpdateBare(BasicUpdate[Where[Any]]):
 
     def set(self, column : str, value : SqlValue) -> Self:
         """ Set value to a column """
-        self._set_cols.append(f"{column} = ?")
+        [col] = sql.resolve_columns([column], self._tableschema["columns"])
+        self._set_cols.append(f"{sql.quote(col)} = ?")
         self._set_args.append(value)
         return self

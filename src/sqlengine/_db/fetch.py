@@ -1,3 +1,4 @@
+import logging
 import sqlite3
 from collections.abc import Iterator
 from typing import cast, overload
@@ -7,6 +8,8 @@ from sqlengine._core.repr import to_html
 from sqlengine._db.connection import BasicManager
 from sqlengine._types import SqlValue
 from sqlengine.exceptions import TableIndexError
+
+logger = logging.getLogger("sqlengine")
 
 
 class Fetch[T, *Ts]:
@@ -138,16 +141,35 @@ class Fetch[T, *Ts]:
             process_batch(batch)
         ```
         """
-        if size < 1:
+        return self._described(size)[1]
+
+
+    def _described(self, size : int | None = None) -> tuple[list[str], Iterator[list[tuple[T, *Ts]]]]:
+        """
+        Column names as SQLite reports them for this query, and its rows in batches
+        of `size`, or all rows in a single batch if `size` is `None`. The query runs once,
+        so names always match the rows.
+
+        Args:
+            size (int | None): Number of rows in each batch, `None` to fetch all at once
+
+        Returns:
+            out (tuple[list[str], Iterator[list[tuple[T, *Ts]]]]): column names and batches of rows
+        """
+        if size is not None and size < 1:
             raise ValueError(f"Batch size must be at least 1, got {size}")
 
-        cursor = self._open_cursor()
+        cursor  = self._open_cursor()
+        columns = [col[0] for col in cursor.description or ()]
 
         def batches() -> Iterator[list[tuple[T, *Ts]]]:
+            if size is None:
+                yield cursor.fetchall()
+                return
             while batch := cursor.fetchmany(size):
                 yield batch
 
-        return batches()
+        return columns, batches()
 
 
     def __iter__(self) -> Iterator[tuple[T, *Ts]]:
@@ -156,6 +178,7 @@ class Fetch[T, *Ts]:
 
 
     def _open_cursor(self) -> sqlite3.Cursor:
+        logger.debug(f"{self._connection.database}: {self._query} {self._args}")
         cursor = self._connection.cursor
         cursor.execute(self._query, self._args)
         return cursor

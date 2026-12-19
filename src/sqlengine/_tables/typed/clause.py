@@ -25,15 +25,9 @@ class Clause[K: Plain | Aggregate](ABC):
     
     @abstractmethod
     def _get_args(self) -> tuple[SqlValue, ...]: ...
-
-    def get_clause(self) -> str:
-        return self._get_clause()
-
-    def get_args(self) -> tuple[SqlValue, ...]:
-        return self._get_args()
     
     def __repr__(self) -> str:
-        return self.get_clause()
+        return self._get_clause()
 
     def __invert__(self) -> Clause:
         return ClauseNot(self)
@@ -45,7 +39,7 @@ class Clause[K: Plain | Aggregate](ABC):
         return MultiClause(self, other, "OR")
 
     def build(self) -> tuple[str, tuple[SqlValue, ...]]:
-        return self.get_clause(), self.get_args()
+        return self._get_clause(), self._get_args()
 
 
 class ClauseNot[K: Plain | Aggregate](Clause[K]):
@@ -73,7 +67,7 @@ class Compare[K: Plain | Aggregate](Clause[K]):
             raise SqlEngineError("Unexpected `None` in compare operation")
 
         if isinstance(value, _Column):
-            self.placeholder = value.name
+            self.placeholder = value._sql
             self.value = ()
 
         else:
@@ -83,7 +77,7 @@ class Compare[K: Plain | Aggregate](Clause[K]):
         self.col, self.op = col, op
 
     def _get_clause(self) -> str:
-        return f"{self.col.name} {self.op} {self.placeholder}"
+        return f"{self.col._sql} {self.op} {self.placeholder}"
 
     def _get_args(self) -> tuple[SqlValue, ...]:
         return self.value
@@ -96,7 +90,7 @@ class Check[K: Plain | Aggregate](Clause[K]):
         self.col, self.op = col, op
 
     def _get_clause(self) -> str:
-        return f"{self.col.name} {self.op}"
+        return f"{self.col._sql} {self.op}"
 
     def _get_args(self) -> tuple[SqlValue, ...]:
         return ()
@@ -112,7 +106,7 @@ class Predicated[K: Plain | Aggregate](Clause[K]):
         return self.values
 
     def _get_clause(self) -> str:
-        return f"{self.col.name} {self.expression}"
+        return f"{self.col._sql} {self.expression}"
 
         
 class MultiClause[K: Plain | Aggregate](Clause[K]):
@@ -121,10 +115,10 @@ class MultiClause[K: Plain | Aggregate](Clause[K]):
         self.first, self.second, self.join  = first, second, join
 
     def _get_clause(self):
-        return f"({self.first.get_clause()} {self.join} {self.second.get_clause()})"
+        return f"({self.first._get_clause()} {self.join} {self.second._get_clause()})"
 
     def _get_args(self):
-        return (*self.first.get_args(), *self.second.get_args())
+        return (*self.first._get_args(), *self.second._get_args())
 
 
 class Equals[K: Plain | Aggregate](Compare[K]):

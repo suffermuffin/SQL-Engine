@@ -29,9 +29,14 @@ class Where[T : BasicStatement]:
         return self.custom(where_clause, *args)
 
     
+    def _expr(self, column : str) -> str:
+        """ Column name or aggregate as a safe SQL expression, see `resolve_expression` """
+        return sql.resolve_expression(column, self._statement._tableschema["columns"])
+
+
     def op(self, column : str, value : SqlValue, operator : str) -> Self:
         """ Adds operator to the where clause """
-        self._clause.append(f"{column} {operator} ?")
+        self._clause.append(f"{self._expr(column)} {operator} ?")
         self._args.append(value)
         return self
 
@@ -83,7 +88,7 @@ class Where[T : BasicStatement]:
     
     def is_null(self, column : str) -> Self:
         """ Add `column IS NULL` to the where clause """
-        self._clause.append(f"{column} IS NULL")
+        self._clause.append(f"{self._expr(column)} IS NULL")
         return self
     
     
@@ -95,15 +100,15 @@ class Where[T : BasicStatement]:
     
     def in_(self, column : str, values : Sequence[SqlValue]) -> Self:
         if isinstance(values, str):
-            raise ValueError("Got string as sequence of values in in_, expected tuple/list/etc...")
+            raise TypeError("Got string as sequence of values in in_, expected tuple/list/etc...")
         placeholder = sql.values_placeholder(len(values))
-        self._clause.append(f"{column} IN {placeholder}")
+        self._clause.append(f"{self._expr(column)} IN {placeholder}")
         self._args.extend(values)
         return self
     
     
     def between(self, column : str, start : SqlValue, stop : SqlValue) -> Self:
-        self._clause.append(f"{column} BETWEEN ? AND ?")
+        self._clause.append(f"{self._expr(column)} BETWEEN ? AND ?")
         self._args.extend((start, stop))
         return self
     

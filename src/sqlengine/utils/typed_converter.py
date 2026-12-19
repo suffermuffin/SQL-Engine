@@ -56,6 +56,7 @@ def get_type(sql_type : str):
 
 # Overal
 # TODO: make `https://github.com/mizanur-rahman/sqlite-datasets/blob/main/data/meal.db` work
+# TODO: detect not null constraints in schema.py
 # TODO: quote tablenames and columns
 # TODO: add datetime to common types
 # TODO: Add more sql syntax lingo to _config.py

@@ -26,12 +26,14 @@ class _Column[CT: SqlValue, K : Plain | Aggregate](ABC):
             primary : bool = False,
             nullable : bool = False, 
             name : str | None = None,
+            **kwargs : str
         ) -> None:
 
         self.type_    = type_
         self.primary  = primary
         self.nullable = nullable
-        
+
+        self._expr = kwargs.get("expr")
         self._name = name
         self.owner : type | None = None
 
@@ -41,6 +43,11 @@ class _Column[CT: SqlValue, K : Plain | Aggregate](ABC):
         if self._name is None:
             raise ValueError("Failed to infer `name` for column")
         return self._name
+
+
+    @property
+    def _sql(self) -> str:
+        return self._expr if self._expr else sql.quote(self.name)
 
 
     def __repr__(self) -> str:
@@ -151,7 +158,7 @@ class _Column[CT: SqlValue, K : Plain | Aggregate](ABC):
 
         for v in values:
             if isinstance(v, _Column):
-                stubs.append(v.name)
+                stubs.append(v._sql)
             else:
                 stubs.append("?")
                 vals.append(v)
@@ -226,24 +233,30 @@ class Column[CT: SqlValue](_Column[CT, Plain]):
 
     def count(self) -> AgrColumn[int]:
         """ Aggregate column by `COUNT` """
-        return AgrColumn(int, name=f"COUNT({self.name})")
+        return AgrColumn(int, name=self.name, expr=f"COUNT({self._sql})")
 
 
     def max(self) -> AgrColumn[CT | None]:
         """ Aggregate column by `MAX` """
-        return AgrColumn(self.type_, nullable=True, name=f"MAX({self.name})")
+        return AgrColumn(
+            self.type_, nullable=True, name=self.name, expr=f"MAX({self._sql})"
+        )
 
 
     def min(self) -> AgrColumn[CT | None]:
         """ Aggregate column by `MIN` """
-        return AgrColumn(self.type_, nullable=True, name=f"MIN({self.name})")
+        return AgrColumn(
+            self.type_, nullable=True, name=self.name, expr=f"MIN({self._sql})"
+        )
 
 
     def avg[N : (int, float, bool)](
             self: Column[N] | Column[N | None]
         ) -> AgrColumn[float | None]:
         """ Aggregate column by `AVG` """
-        return AgrColumn(float, nullable=True, name=f"AVG({self.name})")
+        return AgrColumn(
+            float, nullable=True, name=self.name, expr=f"AVG({self._sql})"
+        )
 
 
     @overload
@@ -255,5 +268,19 @@ class Column[CT: SqlValue](_Column[CT, Plain]):
     def sum(self) -> AgrColumn[Any]:
         """ Aggregate column by `SUM` """
         result_type = int if self.type_ is bool else self.type_
-        return AgrColumn(result_type, nullable=True, name=f"SUM({self.name})")
+        return AgrColumn(
+            result_type, nullable=True, name=self.name, expr=f"SUM({self._sql})"
+        )
+
+
+    def total[N : (int, float, bool)](
+            self: Column[N] | Column[N | None]
+        ) -> AgrColumn[float]:
+        """
+        Aggregate column by `TOTAL`: same as `SUM`, but always returns a float
+        and `0.0` instead of NULL when there are no rows or only NULLs.
+
+        Float result loses precision for sums above 2**53, use `sum` for exact integer sums
+        """
+        return AgrColumn(float, name=self.name, expr=f"TOTAL({self._sql})")
 

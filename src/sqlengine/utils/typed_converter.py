@@ -24,7 +24,7 @@ SQL_PY_TYPES = {
     "NUMERIC"  : "float",
     "REAL"     : "float",
     "INTEGER"  : "int",
-    "TEXT"     : "int",
+    "TEXT"     : "str",
     "BLOB"     : "bytes"
 }
 

@@ -45,11 +45,20 @@ def get_table_schema(database : str, tablename : str, cursor : sqlite3.Cursor | 
     if not column_types:
         return None
 
-    columns = tuple([it[1] for it in column_types])
-    types   = tuple([it[2] for it in column_types])
-    primary = tuple([it[1] for it in column_types if it[-1] > 0])
+    columns, types, primary = [], [], []
 
-    return Schema(tablename=tablename, columns=columns, sqltypes=types, primary=primary)
+    for it in column_types:
+        columns.append(it[1])
+        types.append(it[2] + " NOT NULL" if it[3] else it[2])
+        if it[-1] > 0:
+            primary.append(it[1])
+
+    return Schema(
+        tablename=tablename, 
+        columns=tuple(columns), 
+        sqltypes=tuple(types), 
+        primary=tuple(primary)
+    )
 
 
 def get_database_schemas(database : str) -> list[Schema]:

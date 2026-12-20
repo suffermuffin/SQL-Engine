@@ -1,11 +1,22 @@
+import re
+
 from sqlengine import sqlgen as sql
 from sqlengine._tables.bare.table import BasicMixin
 from sqlengine.typed import SqlTableMixinTyped
 from sqlengine.schema import Schema
 
-import re
 
 RE_COLTYPE = re.compile(r'([a-zA-Z]*)(?=\D)?')
+RE_COLNAME_BARE = re.compile(r'[^a-zA-Z0-9]')
+RE_DIGITS_AT_START = re.compile(r'^\d+')
+RE_MANY_UNDERS = re.compile(r'\_{2,}')
+
+TAB = " " * 4
+TEMPLATE_IMPORT = "from sqlengine.typed import SqlTableMixinTyped, Column\n\n\n"
+TEMPLATE_CLASS  = "class {tablename}(SqlTableMixinTyped[{pytypes}]):\n\n"
+TEMPLATE_TABLENAME = TAB + "__tablename__ = \"{tablename}\"\n\n"
+
+RESERVED_ATTRS = set((*SqlTableMixinTyped.__dict__.keys(), *BasicMixin.__dict__.keys()))
 
 # TODO: populate
 SQL_PY_TYPES = {
@@ -17,9 +28,42 @@ SQL_PY_TYPES = {
     "BLOB"     : "bytes"
 }
 
-TEMPLATE_IMPORT = "from sqlengine.typed import SqlTableMixinTyped, Column\n\n\n"
-TEMPLATE_CLASS  = "class {tablename}(SqlTableMixinTyped[{pytypes}]):\n"
-TAB = " " * 4
+
+def format_column_name(column : str) -> tuple[str, str | None]:
+    other_name = None
+    _column = re.sub(RE_DIGITS_AT_START, "", column)
+    _column = re.sub(RE_COLNAME_BARE, "_", _column)
+    _column = re.sub(RE_MANY_UNDERS, "_", _column)
+    _column = _column.strip("_")
+
+    if _column in RESERVED_ATTRS:
+        _column += "_"
+
+    if _column != column:
+        other_name = column
+
+    return _column, other_name
+
+
+def get_annotation_type(re_type : str):
+    if re_type in SQL_PY_TYPES:
+        return SQL_PY_TYPES[re_type]
+    return "\"" + re_type + "\""
+
+
+def resolve_tablename(tablename : str) -> tuple[str, str | None]:
+    other = None
+    _tablename = ""
+    names = tablename.split("_")
+
+    for s in names:
+        _tablename += s.title()
+
+    if _tablename != tablename:
+        other = tablename
+
+    return _tablename, other
+    
 
 
 def resolve_column(
@@ -55,15 +99,15 @@ def get_type(sql_type : str):
     return re_type, nullable
 
 # Overal
-# TODO: make `https://github.com/mizanur-rahman/sqlite-datasets/blob/main/data/meal.db` work
-# TODO: detect not null constraints in schema.py
-# TODO: quote tablenames and columns
+# DONE: make `https://github.com/mizanur-rahman/sqlite-datasets/blob/main/data/meal.db` work
+# DONE: detect not null constraints in schema.py
+# DONE: quote tablenames and columns
 # TODO: add datetime to common types
 # TODO: Add more sql syntax lingo to _config.py
 # TODO: docstrings
 
 # This module
-# TODO: resolve spaces for attr names
+# DONE: resolve spaces for attr names
 # TODO: add types lookup as optional arguments
 # TODO: + Custom/Any types as values
 # TODO: Optional `TAB` length or str
@@ -74,28 +118,29 @@ def schema_to_typed(schema : Schema):
     #           colname  pytype primary nullable, othername
     columns : list[tuple[str, str, bool, bool, str|None]] = []
     annotation = []
-    reserved_attrs = set((*SqlTableMixinTyped.__dict__.keys(), *BasicMixin.__dict__.keys()))
 
     primary = schema['primary']
 
     src_cols, src_types = schema['columns'], schema['sqltypes']
+    tn, other_tn = resolve_tablename(schema["tablename"])
 
     for col, tp in zip(src_cols, src_types):
-        other_name = None
-        if col in reserved_attrs:
-            col = col + "_"
-            other_name = col
+        col, other_name = format_column_name(col)
         re_type, nullable = get_type(tp)
-        py_type = SQL_PY_TYPES.get(re_type, f"\"{re_type}\"")
+        py_type = get_annotation_type(re_type)
         is_primary = col in primary
         columns.append((col, py_type, is_primary, nullable, other_name))
-        annotation.append(py_type + " | None" if nullable else "")
+        annotation.append(py_type + " | None" if nullable else py_type)
 
     canvas = TEMPLATE_IMPORT
     canvas += TEMPLATE_CLASS.format(
-        tablename=schema['tablename'], 
+        tablename=tn, 
         pytypes=sql.format_list(annotation, brackets=False)
     )
+
+    if other_tn:
+        canvas += TEMPLATE_TABLENAME.format(tablename=other_tn)
+
     for col in columns:
         canvas += resolve_column(*col)
 

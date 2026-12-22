@@ -7,7 +7,7 @@ from sqlengine.exceptions import TableIndexError
 
 from .clause import Clause, Plain
 from .column import _Column
-from .statements.select import SelectTyped
+from .statements import SelectTyped
 
 
 class GetItemBuilder[T : SqlValue, *Ts]:

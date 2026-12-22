@@ -7,7 +7,6 @@ from ..base.table import BasicMixin
 from ._routines import get_dunders
 from .column import Column
 from .statements import DeleteTyped, SelectBuilder, UpdateTyped
-from .statements.select_stubs import SelectBuilder
 from .table_stubs import GetItemBuilder
 
 

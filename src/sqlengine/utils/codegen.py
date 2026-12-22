@@ -127,8 +127,7 @@ def get_type(sql_type : str):
 # DONE: make `https://github.com/mizanur-rahman/sqlite-datasets/blob/main/data/meal.db` work
 # DONE: detect not null constraints in schema.py
 # DONE: quote tablenames and columns
-# TODO: add datetime to common types
-# TODO: Add more sql syntax lingo to _config.py
+# DONE: add datetime to common types
 # TODO: docstrings
 
 # This module
@@ -139,7 +138,7 @@ def get_type(sql_type : str):
 # TODO: add to file writing
 # TODO: ipkeranl cell inserts?
 # TODO: factor it all nicely
-def schema_to_typed(
+def render_typed_table(
         schema : Schema,
         type_map : Mapping[str, type | str] = {},
         tab : str = TAB,

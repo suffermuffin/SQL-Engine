@@ -95,7 +95,7 @@ class SqlTableMixinBare[T : SqlValue, *Ts](BasicMixin[T, *Ts], abstract=True):
     ) -> None:
 
         query = self._insert_query(
-            on_conflict, target, update
+            None, on_conflict, target, update
         )
 
         self.connection.execute(query, *args)
@@ -110,7 +110,7 @@ class SqlTableMixinBare[T : SqlValue, *Ts](BasicMixin[T, *Ts], abstract=True):
     ) -> None:
 
         query = self._insert_query(
-            on_conflict, target, update
+            None, on_conflict, target, update
         )
 
         self.connection.executemany(query, rows)

@@ -23,16 +23,17 @@ RESERVED_ATTRS = set((*SqlTableMixinTyped.__dict__.keys(), *BasicMixin.__dict__.
 
 
 SQL_PY_TYPES = {
-    "INT"    : "int",
-    "CHAR"   : "str",
-    "CLOB"   : "str",
-    "TEXT"   : "str",
-    "BLOB"   : "bytes",
-    "REAL"   : "float",
-    "FLOA"   : "float",
-    "DOUB"   : "float",
-    "NUMERIC": "float",
-    "NULL"   : "bytes",
+    "INT"     : "int",
+    "CHAR"    : "str",
+    "CLOB"    : "str",
+    "TEXT"    : "str",
+    "BLOB"    : "bytes",
+    "REAL"    : "float",
+    "FLOA"    : "float",
+    "DOUB"    : "float",
+    "NUMERIC" : "float",
+    "NULL"    : "bytes",
+    "DATETIME": "datetime",
 }
 
 

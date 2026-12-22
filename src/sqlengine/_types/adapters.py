@@ -2,20 +2,23 @@
 from collections.abc import Iterable
 from sqlite3 import register_adapter, register_converter
 from types import NoneType, UnionType
-from typing import get_args
+from typing import get_args, Callable
+from datetime import datetime
 
+from .custom import CustomType
+from .utils import is_custom_type
+from ._translate import register_boolean, register_datetime
+
+from sqlengine.exceptions import SqlEngineError
 from sqlengine._config import (
     SQL_BOOL,
+    SQL_DATETIME,
     SQL_BYTES,
     SQL_FLOAT,
     SQL_INT,
     SQL_NOT_NULL,
     SQL_STR,
 )
-from sqlengine.exceptions import SqlEngineError
-
-from .custom import CustomType
-from .utils import is_custom_type
 
 # https://docs.python.org/3/library/sqlite3.html#sqlite-and-python-types
 _TYPES_MAP : dict[type, str] = {
@@ -28,18 +31,22 @@ _TYPES_MAP : dict[type, str] = {
 # Common types that would otherwise need CustomType implementation
 _ADAPTERS_MAP : dict[type, str] = {
     bool : SQL_BOOL,
+    datetime : SQL_DATETIME
 }
 
 
-def _register_boolean():
-    register_converter(SQL_BOOL, lambda x: bool(int(x)))
+_ADAPTER_REGISTERS : dict[type, Callable[[], None]] = {
+    bool : register_boolean,
+    datetime : register_datetime
+}
 
 
 def register_common_type(type_ : type):
-    if type_ is bool:
-        _register_boolean()
-    else: 
-        raise SqlEngineError(f"{type_} not in common adapters")
+
+    if type_ in _ADAPTER_REGISTERS:
+        return _ADAPTER_REGISTERS[type_]()
+
+    raise SqlEngineError(f"{type_} is not in common adapters")
 
 
 def register_custom_type(cls : type[CustomType], type_name : str | None = None) -> None:

@@ -176,13 +176,17 @@ class BasicMixin[T, *Ts](ABC):
 
     def _insert_query(
             self,
+            columns : Sequence[str] | None = None,
             on_conflict: sql.OnConflict = "error",
             target: Sequence[str] | None = None,
             update: Sequence[str] | None = None,
         ) -> str:
         
+        if columns is None:
+            columns = self.colnames
+        
         return sql.insert(
-            self.tablename, self.colnames,
+            self.tablename, columns,
             on_conflict=on_conflict,
             target=target or self.primary,
             update=update or [c for c in self.colnames if c not in (target or self.primary)],
@@ -195,6 +199,24 @@ class BasicMixin[T, *Ts](ABC):
 
     @abstractmethod
     def insertmany(self, *args : Any, **conflict : Any) -> None: ...
+
+
+    def insertmap(self, **mapping : Any) -> None:
+        """
+        Insert row in a less strict **kwargs fashion. All the 
+        omitted columns will be inserted as None.
+
+        Args:
+            **mapping (Mapping[str, SqlValue]): 
+                keys are column names and values are the values
+                for the one row
+
+        Example:
+        >>> table.insertmap(user="Vasya", userid=1337)
+        """
+        _columns = sql.resolve_columns(mapping.keys(), self.colnames)
+        query = self._insert_query(_columns)
+        self.execute(query, *mapping.values())
 
     
     def upsert(self, *args : *tuple[T, *Ts]) -> None:

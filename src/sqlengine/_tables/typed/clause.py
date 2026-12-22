@@ -27,7 +27,10 @@ class Clause[K: Plain | Aggregate](ABC):
     def _get_args(self) -> tuple[SqlValue, ...]: ...
     
     def __repr__(self) -> str:
-        return self._get_clause()
+        return (
+            f"{self.__class__.__name__}"
+            f"(clause='{self._get_clause()}', args={self._get_args()})"
+        )
 
     def __invert__(self) -> Clause:
         return ClauseNot(self)

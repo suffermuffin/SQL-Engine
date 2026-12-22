@@ -43,6 +43,11 @@ class BasicStatement[W : ClauseProtocol](ABC):
         return self._where.build() if self._where is not None else ("", ())
 
 
+    def __repr__(self) -> str:
+        query, args = self.build()
+        return f"{self.__class__.__name__}(query='{query}' args={args})"
+
+
 
 class BasicSelect[W : ClauseProtocol, T, *Ts](BasicStatement[W], ABC):
 

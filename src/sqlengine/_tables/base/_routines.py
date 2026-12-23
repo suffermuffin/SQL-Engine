@@ -39,10 +39,11 @@ def validate_generic_args(cls : "type[BasicMixin]") -> None:
     Only the class's own sqlengine base is checked, arguments that can't be converted
     to sql types (`TypeVar`, `Any`, ...) skip the check
     """
-    args = next((
-        get_args(base) for base in vars(cls).get("__orig_bases__", ())
-        if getattr(get_origin(base), "__module__", "").startswith("sqlengine.")
-    ), None)
+    args = next(
+        (
+            get_args(base) for base in vars(cls).get("__orig_bases__", ())
+            if getattr(get_origin(base), "__module__", "").startswith("sqlengine.")
+        ), None)
 
     if not args:
         return

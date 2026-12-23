@@ -83,19 +83,7 @@ def _validate_union(union : UnionType, nullable : bool | None) -> bool:
 
 
 def _resolve_union(union : UnionType) -> type:
-    
-    types = get_args(union)
-    resolved = None
-    
-    for t in types:
-        if t is not NoneType:
-            resolved = t
-            break
-
-    if resolved is None:
-        raise SqlEngineError(f"Type was not resolved for union `{union}`")
-
-    return resolved
+    return (set(get_args(union)) - {NoneType}).pop()
 
 
 def pytype_to_sqltype(

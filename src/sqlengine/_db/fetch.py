@@ -86,9 +86,11 @@ class Fetch[T, *Ts]:
     @overload
     def scalar(self) -> T | None: ...
     @overload
+    def scalar[S, D](self : "Fetch[S | None, *Ts]", default : D) -> S | D: ...
+    @overload
     def scalar[D](self, default : D) -> T | D: ...
 
-    def scalar[D](self, default : D | None = None) -> T | D | None:
+    def scalar[D](self, default : D | None = None) -> T | D | None: # type: ignore[misc]
         """
         Value of the first column of the first row, or `default`.
 

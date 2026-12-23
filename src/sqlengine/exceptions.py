@@ -22,3 +22,6 @@ class TableIndexError(SqlEngineError, KeyError):
 
 class SqlEngineWarning(UserWarning):
     """ Warnings linked to sqlengine module """
+
+class GenericArgsWarning(SqlEngineWarning):
+    """ Generic arguments of a table don't match its declared columns """

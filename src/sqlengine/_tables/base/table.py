@@ -21,7 +21,7 @@ from sqlengine.exceptions import (
     TransactionError,
 )
 
-from ._routines import validate_attributes
+from ._routines import validate_attributes, validate_generic_args
 from .statements import BasicDelete, BasicSelect, BasicUpdate
 
 logger = logging.getLogger("sqlengine")
@@ -45,8 +45,9 @@ class BasicMixin[T, *Ts](ABC):
 
         cls._build_schema()
         cls.__detect_types__ = int(check_register_types(cls.__pytypes__))
-        
+
         validate_attributes(cls)
+        validate_generic_args(cls)
     
     
     @classmethod

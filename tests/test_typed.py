@@ -2,6 +2,7 @@
 import os
 import sqlite3
 import unittest
+import warnings
 
 from src.base import TEST_CSV, TEST_DIR, main
 from src.tables import COORDS_DATA, CoordinatesTyped, Point
@@ -105,6 +106,97 @@ class TestTypedDeclaration(unittest.TestCase):
 
         with self.subTest("Unsupported type"), self.assertRaises(exceptions.SqlEngineError):
             Column(list) # type: ignore[test]
+
+
+    def test_generic_args(self):
+
+        def declares(label : str, warns : bool, declare) -> None:
+            with self.subTest(label):
+                if warns:
+                    with self.assertWarns(exceptions.GenericArgsWarning) as cm:
+                        declare()
+                    self.assertEqual(cm.filename, __file__)
+                else:
+                    with warnings.catch_warnings():
+                        warnings.simplefilter("error", exceptions.GenericArgsWarning)
+                        declare()
+
+        def fewer_args():
+            class T(SqlTableMixinTyped[int]):
+                a = Column(int)
+                b = Column(str)
+
+        def more_args():
+            class T(SqlTableMixinTyped[int, str, float]):
+                a = Column(int)
+                b = Column(str)
+
+        def wrong_type():
+            class T(SqlTableMixinTyped[int, str]):
+                a = Column(int)
+                b = Column(float)
+
+        def missing_none():
+            class T(SqlTableMixinTyped[int, str]):
+                a = Column(int)
+                b = Column(str, nullable=True)
+
+        def extra_none():
+            class T(SqlTableMixinTyped[int, str | None]):
+                a = Column(int)
+                b = Column(str)
+
+        def parametrized_parent():
+            class Parent(SqlTableMixinTyped[int]):
+                a = Column(int)
+
+            class Child(Parent):
+                b = Column(str)
+
+        declares("Fewer arguments than columns", True, fewer_args)
+        declares("More arguments than columns", True, more_args)
+        declares("Wrong type", True, wrong_type)
+        declares("Nullable column, argument without None", True, missing_none)
+        declares("Not null column, argument with None", True, extra_none)
+
+        def bool_for_int():
+            class T(SqlTableMixinTyped[int, int]):
+                a = Column(int)
+                b = Column(bool)
+
+        declares("`bool` column, `int` argument", True, bool_for_int)
+
+        def optional_and_any():
+            from typing import Any, Optional
+
+            class T(SqlTableMixinTyped[int, Optional[str], Any]):
+                a = Column(int)
+                b = Column(str, nullable=True)
+                c = Column(float)
+
+        def reparametrized_child():
+            class Parent(SqlTableMixinTyped[int]):
+                a = Column(int)
+
+            class Child(Parent, SqlTableMixinTyped[int, str]):
+                b = Column(str)
+
+        def generic_base():
+            class Base[V](SqlTableMixinTyped[int, V], abstract=True):
+                a = Column(int, primary=True)
+
+            class T(Base[str]):
+                b = Column(str)
+
+        def unparametrized():
+            class T(SqlTableMixinTyped):
+                a = Column(int)
+
+        declares("Arguments without sql type (`Any`) skip the check", False, optional_and_any)
+        declares("Child of parametrized parent is not checked", False, parametrized_parent)
+        declares("Child re-parametrized", False, reparametrized_child)
+        declares("User generic base is not checked", False, generic_base)
+        declares("Unparametrized table is not checked", False, unparametrized)
 
 
     def test_not_null(self):

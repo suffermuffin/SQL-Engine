@@ -1,5 +1,6 @@
 """ Bare tables: declaration, string based statements and clauses """
 import sqlite3
+import warnings
 from collections import Counter
 
 from src.base import CHINOOK_DB, TEST_CSV, TEST_DB, TableTestCase, ensure_chinook, main
@@ -49,6 +50,22 @@ class TestBareDeclaration(TableTestCase):
                     key : Primary[int]
 
                 table = EdgeCaseTable6(":memory:")
+
+
+        with self.subTest("Should warn with GenericArgsWarning as generic arguments don't match annotations"):
+            with self.assertWarns(exceptions.GenericArgsWarning):
+                class EdgeCaseTable8(SqlTableMixinBare[int, str]):
+                    key : Primary[int]
+                    val : str | None
+
+
+        with self.subTest("Should work with matching generic arguments"):
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", exceptions.GenericArgsWarning)
+
+                class EdgeCaseTable9(SqlTableMixinBare[int, str | None]):
+                    key : Primary[int]
+                    val : str | None
 
 
         with self.subTest("Should work, why not"):

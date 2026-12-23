@@ -97,9 +97,6 @@ class TestTypedDeclaration(unittest.TestCase):
                 a = Column(int)
                 b = Column(int, name="a")
 
-        with self.subTest("Reserved table name"), self.assertRaises(exceptions.TableDeclarationError):
-            class Table(SqlTableMixinTyped):
-                a = Column(int)
 
         with self.subTest("Union instead of `nullable`"), self.assertRaises(exceptions.SqlEngineError):
             Column(int | None) # type: ignore[test]

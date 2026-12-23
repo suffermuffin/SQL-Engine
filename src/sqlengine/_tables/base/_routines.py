@@ -66,24 +66,16 @@ def validate_generic_args(cls : "type[BasicMixin]") -> None:
 
 def validate_attributes(cls : "type[BasicMixin]") -> None:
 
-    table_name = cls.__tablename__
-
-    if table_name.lower() == "table":
-        raise TableDeclarationError(
-            f"{table_name}: Can't use 'table' as `__tablename__`. "
-            "It's a restricted syntax word in sql."
-        )
-
     n_types, n_cols = len(cls.__sqltypes__), len(cls.__colnames__)
 
     if n_cols < 1:
         raise TableDeclarationError(
-            f"{table_name}: Can't declare table without any columns"
+            f"{cls.__tablename__}: Can't declare table without any columns"
         )
 
     if not n_types == n_cols:
         raise TableDeclarationError(
-            f"{table_name}: `__sqltypes__` and `__colnames__` length mismatch: "
+            f"{cls.__tablename__}: `__sqltypes__` and `__colnames__` length mismatch: "
             f"types={n_types}, columns={n_cols}")
     
     wrong_primaries = [
@@ -93,7 +85,7 @@ def validate_attributes(cls : "type[BasicMixin]") -> None:
 
     if wrong_primaries:
         raise TableDeclarationError(
-            f"{table_name}: Keys {wrong_primaries} can't be "
+            f"{cls.__tablename__}: Keys {wrong_primaries} can't be "
             "primaries as they are not declared in `__colnames__`"
         )
 

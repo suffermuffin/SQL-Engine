@@ -1,5 +1,7 @@
 from typing import Any, Self
 
+from sqlengine.exceptions import SqlEngineError
+
 from ...base import BasicSelect
 from ..clause import Aggregate, Clause, Plain
 from ..column import AgrColumn, Column, _Column
@@ -9,6 +11,9 @@ class SelectTyped[T, *Ts](BasicSelect[Clause[Any], T, *Ts]):
 
     def where(self, clause : Clause[Plain]) -> Self:
         """ Select only rows that match the clause """
+        if self._where is not None:
+            raise SqlEngineError("method `where` can be used only once")
+
         self._where = clause
         return self
 

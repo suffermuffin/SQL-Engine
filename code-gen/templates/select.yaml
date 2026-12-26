@@ -1,0 +1,20 @@
+tab : "    "
+indent_lvl: 2
+
+function : 
+  name: __call__
+  typevar: "%alpha : SqlValue"
+
+outargs : 
+  type: SelectTyped
+  inner: "%alpha"
+
+inargs:
+  - type: _Column
+    inner: "%alpha, Any"
+    fmt: "c%idx: %type[%inner]"
+    join: ",\n%tab%tab%tab%tab"
+    lines:
+      - self,
+      - "%finalargs"
+      - /

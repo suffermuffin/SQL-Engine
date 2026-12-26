@@ -1,0 +1,25 @@
+tab: "    "
+indent_lvl: 2
+
+function: 
+  name: __getitem__
+  typevar: "%alpha : SqlValue"
+
+outargs: 
+  type: SelectTyped
+  inner: "%alpha"
+
+inargs:
+  - type: _Column
+    inner: "%alpha, Any"
+    fmt: "%type[%inner]"
+    join: ", "
+    lines:
+     - "self, key : tuple[%finalargs]"
+  
+  - type: _Column
+    inner: "%alpha, Any"
+    fmt: "%type[%inner]"
+    join: ", "
+    lines:
+     - "self, key : slice[tuple[%finalargs], Clause[Plain] | None, None]"
